@@ -1,0 +1,78 @@
+{
+  "_about": "Ground truth for the screenshot accuracy suite, labelled by hand from each image. Names use the in-game label (part names without the word Blueprint are fine; comparison ignores Blueprint/Relic/Set suffixes and [rank] tags). qty = the stack count shown on the card (1 when no count). Cards cut off at the bottom edge with no visible name are not listed. Relics greyed out with an eye icon are not owned and must NOT be detected.",
+  "cases": [
+    { "file": "foundry_banshee_crop.png", "source": "Screenshot 2026-10-23 155134.png", "screen": "FOUNDRY", "items": [
+      ["Banshee Prime Chassis", 1], ["Banshee Prime Neuroptics", 1], ["Banshee Prime Systems", 1], ["Nova Prime", 1], ["Torid", 1], ["Tonkkatt", 2] ] },
+    { "file": "foundry_1.png", "source": "Screenshot 2026-10-23 155156.png", "screen": "FOUNDRY", "items": [
+      ["Banshee Prime Chassis", 1], ["Banshee Prime Neuroptics", 1], ["Banshee Prime Systems", 1], ["Nova Prime", 1], ["Equinox Prime Chassis", 1], ["Hydroid Prime Chassis", 1] ] },
+    { "file": "foundry_2.png", "source": "Screenshot 2026-10-23 155206.png", "screen": "FOUNDRY", "items": [
+      ["Hydroid Prime Neuroptics", 4], ["Hydroid Prime Systems", 1], ["Limbo Prime Systems", 1], ["Mag Prime Systems", 1], ["Mirage Prime Systems", 3], ["Nekros Prime Chassis", 1] ] },
+    { "file": "foundry_3.png", "source": "Screenshot 2026-10-23 155218.png", "screen": "FOUNDRY", "items": [
+      ["Nyx Prime Systems", 4], ["Oberon Prime Chassis", 1], ["Oberon Prime Neuroptics", 2], ["Rhino Prime Neuroptics", 1], ["Saryn Prime Neuroptics", 1], ["Valkyr Prime Chassis", 2] ] },
+    { "file": "foundry_4.png", "source": "Screenshot 2026-10-23 155230.png", "screen": "FOUNDRY", "items": [
+      ["Valkyr Prime Systems", 1], ["Zephyr Prime Neuroptics", 4], ["Odonata Prime Systems", 1], ["Banshee Prime", 4], ["Limbo Prime", 5], ["Mirage Prime Neuroptics", 2] ] },
+    { "file": "foundry_5.png", "source": "Screenshot 2026-10-23 155240.png", "screen": "FOUNDRY", "items": [
+      ["Valkyr Prime Neuroptics", 1], ["Braton Prime", 2], ["Latron Prime", 2], ["Bo Prime", 1], ["Fang Prime", 1], ["Kronen Prime", 1] ] },
+    { "file": "foundry_6.png", "source": "Screenshot 2026-10-23 155253.png", "screen": "FOUNDRY", "items": [
+      ["Orthos Prime", 1], ["Reaper Prime", 1], ["Rubico Prime", 1], ["Pyrana Prime", 1], ["Hydroid Prime", 1], ["Nyx Prime", 1] ] },
+    { "file": "foundry_7_strip.png", "source": "Screenshot 2026-10-23 155311.png", "screen": "FOUNDRY", "items": [
+      ["Rhino Prime", 1], ["Valkyr Prime", 2], ["Tiberon Prime", 2] ] },
+
+    { "file": "relics_radiant.png", "source": "Screenshot 2026-10-23 155335.png", "screen": "RELICS", "items": [
+      ["Axi A3", 1], ["Axi H3", 2], ["Axi K3", 1], ["Axi L2", 4], ["Axi V7", 5], ["Lith B5", 1], ["Lith C2", 1], ["Lith C3", 1], ["Lith H2", 2], ["Lith O1", 2],
+      ["Lith P1", 4], ["Lith T2", 1], ["Lith V5", 7], ["Lith Z1", 4], ["Lith Z2", 4], ["Meso B2", 3], ["Meso D2", 1], ["Meso R1", 2], ["Meso T1", 5], ["Meso T3", 1] ] },
+    { "file": "relics_mixed.png", "source": "Screenshot 2026-10-23 155345.png", "screen": "RELICS", "items": [
+      ["Meso Z1", 2], ["Neo G1", 1], ["Neo H2", 2], ["Neo V7", 6], ["Lith C3", 1], ["Lith V5", 1], ["Lith Z2", 1], ["Neo K10", 1], ["Neo L1", 1], ["Neo R1", 1],
+      ["Axi A3", 1], ["Axi A4", 4], ["Axi A21", 1], ["Axi E2", 4], ["Axi K3", 4], ["Axi K4", 4], ["Axi L2", 10], ["Axi O3", 2], ["Axi O4", 1] ] },
+    { "file": "relics_lith.png", "source": "Screenshot 2026-10-23 155355.png", "screen": "RELICS", "items": [
+      ["Axi S3", 1], ["Axi V14", 1], ["Lith A13", 4], ["Lith B3", 2], ["Lith B4", 6], ["Lith B5", 4], ["Lith C2", 9], ["Lith C3", 1], ["Lith C15", 2], ["Lith H2", 11],
+      ["Lith L8", 1], ["Lith O1", 4], ["Lith P1", 17], ["Lith S19", 1], ["Lith T2", 6], ["Lith V5", 4], ["Lith V11", 1], ["Lith Z1", 9], ["Lith Z2", 7], ["Meso A12", 2] ] },
+    { "file": "relics_meso.png", "source": "Screenshot 2026-10-23 155408.png", "screen": "RELICS", "items": [
+      ["Meso B2", 34], ["Meso B3", 1], ["Meso D2", 27], ["Meso D3", 8], ["Meso D8", 1], ["Meso N6", 5], ["Meso O2", 22], ["Meso R1", 2], ["Meso S7", 25], ["Meso S8", 2],
+      ["Meso T1", 28], ["Meso T3", 4], ["Meso V13", 1], ["Meso V17", 1], ["Meso Z1", 45], ["Neo A2", 24], ["Neo B5", 40], ["Neo C10", 1], ["Neo C11", 3], ["Neo G1", 4] ] },
+    { "file": "relics_neo_unowned.png", "source": "Screenshot 2026-10-23 155523.png", "screen": "RELICS", "items": [
+      ["Neo H2", 2], ["Neo K1", 27], ["Neo K2", 6], ["Neo L1", 40], ["Neo M1", 56], ["Neo N8", 49], ["Neo S7", 45], ["Neo V7", 17], ["Neo V13", 1], ["Neo Y2", 2], ["Requiem Eterna", 9] ],
+      "absent": ["Axi A1", "Axi A2", "Axi A5", "Axi A6", "Axi A7", "Axi A8", "Axi A9", "Axi A10", "Axi A11"] },
+
+    { "file": "inv_prime_parts_1.png", "source": "Screenshot 2026-10-23 161226.png", "screen": "INVENTORY", "items": [
+      ["Akbolto Prime Barrel", 1], ["Akstiletto Prime Link", 1], ["Boar Prime Receiver", 1], ["Boltor Prime Receiver", 2], ["Braton Prime Barrel", 1], ["Carrier Prime Carapace", 2],
+      ["Dakra Prime Handle", 1], ["Destreza Prime Blade", 1], ["Dual Kamas Prime Blade", 1], ["Equinox Prime Chassis", 1], ["Fang Prime Blade", 1], ["Galatine Prime Blade", 1],
+      ["Gram Prime Handle", 1], ["Helios Prime Cerebrum", 1], ["Hydroid Prime Chassis", 1], ["Hydroid Prime Neuroptics", 4], ["Hydroid Prime Systems", 1], ["Kronen Prime Blade", 1] ] },
+    { "file": "inv_prime_parts_2.png", "source": "Screenshot 2026-10-23 161248.png", "screen": "INVENTORY", "items": [
+      ["Kronen Prime Handle", 2], ["Lex Prime Barrel", 1], ["Limbo Prime Systems", 1], ["Mag Prime Systems", 1], ["Mirage Prime Neuroptics", 2], ["Mirage Prime Systems", 3],
+      ["Nekros Prime Chassis", 1], ["Nyx Prime Chassis", 1], ["Nyx Prime Neuroptics", 2], ["Nyx Prime Systems", 4], ["Oberon Prime Chassis", 1], ["Oberon Prime Neuroptics", 2],
+      ["Odonata Prime Systems", 1], ["Pyrana Prime Barrel", 4], ["Pyrana Prime Receiver", 3], ["Reaper Prime Blade", 1], ["Rhino Prime Neuroptics", 1], ["Rubico Prime Barrel", 1] ] },
+    { "file": "inv_prime_parts_3.png", "source": "Screenshot 2026-10-23 161259.png", "screen": "INVENTORY", "items": [
+      ["Rubico Prime Receiver", 1], ["Rubico Prime Stock", 1], ["Saryn Prime Neuroptics", 1], ["Soma Prime Receiver", 1], ["Tiberon Prime Receiver", 1], ["Tigris Prime Stock", 1],
+      ["Valkyr Prime Chassis", 2], ["Valkyr Prime Neuroptics", 1], ["Valkyr Prime Systems", 1], ["Venka Prime Blades", 5], ["Wyrm Prime Carapace", 7], ["Zephyr Prime Neuroptics", 4],
+      ["Banshee Prime", 4], ["Bo Prime", 1], ["Braton Prime", 2], ["Fang Prime", 1], ["Hydroid Prime", 1], ["Kronen Prime", 1] ] },
+    { "file": "inv_prime_parts_4_crop.png", "source": "Screenshot 2026-10-23 161318.png", "screen": "INVENTORY", "items": [
+      ["Latron Prime", 2], ["Limbo Prime", 5], ["Nyx Prime", 1], ["Orthos Prime", 1], ["Pyrana Prime", 1], ["Reaper Prime", 1],
+      ["Rhino Prime", 1], ["Rubico Prime", 1], ["Tiberon Prime", 2], ["Valkyr Prime", 2], ["Kavasa Prime Buckle", 1] ] },
+
+    { "file": "inv_warframes_tooltip.png", "source": "Screenshot 2026-10-23 161832.png", "screen": "INVENTORY", "items": [
+      ["Ash Prime", 1], ["Ember Prime", 1], ["Gara", 1], ["Harrow", 1], ["Loki Prime", 1], ["Mag Prime", 1], ["Nekros Prime", 1], ["Nyx Prime", 1], ["Rhino Prime", 1],
+      ["Trinity Prime", 1], ["Zephyr Prime", 1], ["Banshee", 1], ["Chroma Prime", 1], ["Chroma", 1], ["Frost", 1], ["Hydroid Prime", 1], ["Limbo", 1] ] },
+    { "file": "inv_warframes_crop.png", "source": "Screenshot 2026-10-23 161843.png", "screen": "INVENTORY", "items": [
+      ["Mesa", 1], ["Mirage Prime", 1], ["Nezha", 1], ["Oberon", 1], ["Revenant", 1], ["Valkyr Prime", 1], ["Vauban", 1], ["Volt", 1], ["Wukong", 1], ["Excalibur Umbra", 1] ] },
+
+    { "file": "inv_weapons_1.png", "source": "Screenshot 2026-10-23 161901.png", "screen": "INVENTORY", "items": [
+      ["Amprex", 1], ["Arca Plasmor", 1], ["Attica", 1], ["Baza", 1], ["Boltor", 1], ["Braton Vandal", 1], ["Buzlok", 1], ["Convectrix", 1], ["Corinth", 1], ["Daikyu", 1],
+      ["Dera", 1], ["Embolist", 1], ["Endura", 1], ["Glaxion", 1], ["Harpak", 1], ["Ignis Wraith", 1], ["Javlok", 1] ] },
+    { "file": "inv_weapons_2.png", "source": "Screenshot 2026-10-23 161911.png", "screen": "INVENTORY", "items": [
+      ["Karak", 1], ["Kohm", 1], ["Lanka", 1], ["Opticor", 1], ["Panthera", 1], ["Phantasma", 1], ["Quartakk", 1], ["Rakta Cernos", 1], ["Rubico Prime", 1], ["Rubico", 1],
+      ["Sancti Tigris", 1], ["Sobek", 1], ["Supra Vandal", 1], ["Synapse", 1], ["Tenora", 1], ["Thornbak", 1], ["Tiberon Prime", 1] ] },
+    { "file": "inv_weapons_3.png", "source": "Screenshot 2026-10-23 161924.png", "screen": "INVENTORY", "items": [
+      ["Tigris", 1], ["Vectis", 1], ["Zarr", 1], ["Zhuge", 1], ["Lesion", 1], ["Akjagara", 1], ["Aksomati", 1], ["Arca Scisco", 1], ["Arca Titron", 1], ["Atterax", 1],
+      ["Broken Scepter", 1], ["Broken War", 1], ["Cassowar", 1], ["Cycron", 1], ["Dark Dagger", 1], ["Despair", 1], ["Dragon Nikana", 1], ["Dual Cestra", 1] ] },
+    { "file": "inv_weapons_4.png", "source": "Screenshot 2026-10-23 161934.png", "screen": "INVENTORY", "items": [
+      ["Dual Keres", 1], ["Dual Raza", 1], ["Dual Skana", 1], ["Fragor", 1], ["Furis", 1], ["Galatine", 1], ["Gazal Machete", 1], ["Gram Prime", 1], ["Guandao", 1], ["Halikar", 1],
+      ["Hate", 1], ["Jat Kittag", 1], ["Jat Kusar", 1], ["Karyst", 1], ["Knell", 1], ["Kohmak", 1], ["Machete", 1], ["Magistar", 1] ] },
+    { "file": "inv_weapons_5.png", "source": "Screenshot 2026-10-23 161944.png", "screen": "INVENTORY", "items": [
+      ["Mara Detron", 1], ["Marelok", 1], ["Nukor", 1], ["Ohma", 1], ["Orvius", 1], ["Prisma Twin Gremlins", 1], ["Prova", 1], ["Pyrana Prime", 1], ["Pyrana", 1], ["Ripkas", 1],
+      ["Sarpa", 1], ["Scoliac", 1], ["Serro", 1], ["Silva & Aegis", 1], ["Spectra", 1], ["Sydon", 1], ["Tekko", 1], ["Tonbo", 1] ] },
+    { "file": "inv_weapons_6_tooltip.png", "source": "Screenshot 2026-10-23 161955.png", "screen": "INVENTORY", "items": [
+      ["Serro", 1], ["Silva & Aegis", 1], ["Spectra", 1], ["Sydon", 1], ["Tekko", 1], ["Tonbo", 1], ["Twin Basolk", 1], ["Twin Grakatas", 1], ["Twin Krohkur", 1], ["Venka", 1],
+      ["Volnus", 1], ["Zakti", 1], ["Cradily", 1], ["Zylok", 1], ["Acrid", 1], ["Gammacor", 1], ["Hystrix", 1], ["Sonicor", 1], ["Skiajati", 1], ["Zenistar", 1] ] }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "name": "warframe-trader",
+  "version": "1.5.0",
+  "description": "Personal Warframe Trader Desktop Companion",
+  "main": "dist-electron/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:ui": "vite --mode ui --port 5174",
+    "catalog": "node scripts/build-catalog.mjs",
+    "arcanes": "node scripts/build-arcanes.mjs",
+    "amps": "node scripts/build-amps.mjs",
+    "advise": "tsx scripts/aleca-report.ts",
+    "riven-dispo": "node scripts/build-riven-dispo.mjs",
+    "endo-rivens": "node scripts/scan-endo-rivens.mjs",
+    "mod-flips": "tsx scripts/scan-mod-flips.mjs",
+    "endo-plan": "tsx scripts/plan-endo.ts",
+    "icons": "node scripts/make-icons.mjs",
+    "market-slugs": "node scripts/build-market-slugs.mjs",
+    "build:preload": "esbuild electron/preload.ts --bundle --minify --platform=node --external:electron --outfile=dist-electron/preload.cjs --format=cjs",
+    "build:ocr": "node scripts/build-ocr.mjs",
+    "build": "npm run catalog && npm run arcanes && npm run amps && npm run build:ocr && tsc && vite build && npm run build:preload && electron-builder && npm run check:release",
+    "check:release": "node scripts/check-release.mjs",
+    "preview": "vite preview",
+    "bot": "tsx bot/server.ts",
+    "test:screenshots": "tsx tests/screenshot_accuracy.ts",
+    "test": "tsx --test tests/trader.test.ts tests/digup_pipeline.test.ts tests/foundry_and_riven.test.ts tests/quick_queries.test.ts tests/trades.test.ts tests/pricing.test.ts tests/mod_rank.test.ts tests/market_slugs.test.ts tests/inventory_merge.test.ts tests/scan_history.test.ts tests/aleca_advisor.test.ts tests/session_log.test.ts tests/endo_rivens.test.ts tests/mod_flips.test.ts tests/endo_plan.test.ts tests/aleca_watcher.test.ts"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0",
+    "sql.js": "^1.12.0",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/saira-semi-condensed": "^5.3.0",
+    "@types/node": "^22.8.7",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/sql.js": "^1.4.9",
+    "@vitejs/plugin-react": "^4.3.3",
+    "@wfcd/items": "^1.1276.61",
+    "autoprefixer": "^10.6.1",
+    "chokidar": "^4.0.1",
+    "discord.js": "^14.27.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "lucide-react": "^1.61.0",
+    "postcss": "^8.5.31",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.14",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vite-plugin-electron": "^0.29.0",
+    "vite-plugin-electron-renderer": "^0.14.6",
+    "zustand": "^5.0.1"
+  },
+  "build": {
+    "appId": "com.warframetrader.companion",
+    "productName": "Warframe Trader",
+    "directories": {
+      "output": "release/${version}"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/main.js",
+      "dist-electron/preload.cjs",
+      "!**/*.map",
+      "!**/{README,CHANGELOG,HISTORY}*",
+      "!**/*.{md,d.ts,ts.map,zip}",
+      "!node_modules/tesseract.js/{dist,docs,examples,benchmarks,tests,scripts}/**",
+      "!node_modules/tesseract.js/src/worker-script/browser/**",
+      "!node_modules/tesseract.js/src/worker/browser/**",
+      "!**/sql.js/dist/!(sql-wasm.js|sql-wasm.wasm)",
+      "!**/tesseract.js-core/*.wasm.js",
+      "!**/tesseract.js-core/*-lstm.*"
+    ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/{bmp-js,idb-keyval,is-electron,is-url,node-fetch,regenerator-runtime,wasm-feature-detect,zlibjs,whatwg-url,tr46,webidl-conversions}/**"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/tessdata",
+        "to": "tessdata",
+        "filter": [
+          "*.traineddata"
+        ]
+      },
+      {
+        "from": "assets/icons",
+        "to": "icons",
+        "filter": [
+          "*.png"
+        ]
+      },
+      {
+        "from": "rust/target/release/wft-ocr-cli.exe",
+        "to": "bin/wft-ocr-cli.exe"
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  }
+}

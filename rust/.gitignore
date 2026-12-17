@@ -1,0 +1,6 @@
+target/
+.cargo-home/
+.tmp/
+app/dist/
+app/src-tauri/gen/
+ocr-bench/node_modules/

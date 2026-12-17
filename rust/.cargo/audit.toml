@@ -1,0 +1,17 @@
+# cargo audit  (https://github.com/rustsec/rustsec/tree/main/cargo-audit)
+[advisories]
+# Both come only from Tauri's Linux GTK stack (glib / gtk3-macros), which is in Cargo.lock but never
+# compiled for the Windows target; `cargo deny check` (target-filtered) does not report them.
+ignore = [
+    "RUSTSEC-2024-0370", # proc-macro-error unmaintained (via gtk3-macros / glib-macros)
+    "RUSTSEC-2024-0429", # glib VariantStrIter unsound (glib, Linux only)
+]
+informational_warnings = ["unmaintained", "unsound", "yanked"]
+
+[output]
+deny = ["warnings"]
+quiet = false
+
+[target]
+os = "windows"
+arch = "x86_64"

@@ -1,0 +1,31 @@
+Warframe
+±LINVENTORY/SELL
+WEAPONS
+00
+Tigris 1301
+Aksomati [301
+Cassowar [30]
+Vectis 130]
+Arca Scisoo 130)
+Cycron 301
+Zarr 130)
+Arca Titron (301
+Dark Dagger [30]
+Zhuge 130]
+Atterax 1301
+Despair 130]
+SELL PRICE
+Lesion 130)
+Broken Scepter 130)
+Dragon Nikana 130]
+SEARCH.
+Aklagara (301
+Broken War [301
+Dual Cestra [301
+O SELECT ITEMS FROM YOUR
+INVENTORY TO SELL O
+TOTAL
+0
+SELL ITEMS
+ONLY SELLABLE
+EXIT
