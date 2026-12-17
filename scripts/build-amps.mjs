@@ -67,6 +67,24 @@ for (const item of new Items()) {
 
 out.sort((a, b) => a.digit - b.digit || a.slot.localeCompare(b.slot));
 
+// Fail loudly rather than shipping a thin file. See build-arcanes.mjs — same
+// reasoning, and this one is the more brittle of the two: it keys on the
+// `OperatorAmplifiers` path and on a `Set<n>/<Slot>/...Part<A-C>` shape, so a
+// rename on either leaves nothing and writes `[]`. Without a digit table the
+// advisor cannot name an amp at all; the vault stores three part paths and no
+// name, so an empty file silently turns every amp into "unknown".
+//
+// 24 parts today; the floor allows a part to be added or retired without
+// nagging, but not the catalogue falling away.
+const FLOOR = 20;
+if (out.length < FLOOR) {
+  throw new Error(
+    `[amps] Only ${out.length} amp parts built, expected at least ${FLOOR}. ` +
+      `@wfcd/items has probably moved the OperatorAmplifiers path or changed the ` +
+      `Set/Slot/Part naming; electron/data/amp-parts.json left unchanged.`
+  );
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.join(here, '..', 'electron', 'data', 'amp-parts.json');
 fs.mkdirSync(path.dirname(target), { recursive: true });

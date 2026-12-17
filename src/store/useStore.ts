@@ -24,6 +24,7 @@ import type { PriceInsight, PriceWatcher, WatchReport, WatchSide } from '@shared
 import type { RivenInput, RivenWeapon, DERivenPrice } from '@shared/riven';
 import type { RivenEvaluation } from '@shared/types';
 import type { AdvisorReport, AlecaVault } from '@shared/aleca';
+import type { AiChatPrefs, AiProviderId, AiProviderInfo, ChatMessage, ChatPageContext, ChatStreamEvent, ChatThread } from '@shared/ai_chat';
 import { rankLabel } from '../../electron/ocr/mod_rank';
 
 /** Store key for a price insight: lower-case name, plus "#r<rank>" for ranked mods. */
@@ -60,15 +61,28 @@ export interface LogTradeInput {
 
 type IngestResponse = { success: boolean; message?: string; result?: any; filePath?: string };
 
+export type UpdateStatus = {
+  stage: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error' | 'unsupported';
+  version?: string;
+  percent?: number;
+  notes?: string;
+  error?: string;
+};
+
 // Declare global window.electronAPI
 declare global {
   interface Window {
     electronAPI?: {
+      getUpdateStatus: () => Promise<UpdateStatus>;
+      checkForUpdate: () => Promise<UpdateStatus>;
+      installUpdate: () => Promise<void>;
+      onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
       getInventory: () => Promise<InventoryItem[]>;
       upsertItem: (item: InventoryItem) => Promise<boolean>;
       deleteItem: (id: string) => Promise<boolean>;
       clearInventory: () => Promise<number>;
       getCompleteSets: () => Promise<PrimeSet[]>;
+      getMasteryHeldSets?: () => Promise<PrimeSet[]>;
       getLooseSales: () => Promise<LoosePlatSaleRecommendation[]>;
       getBaroKiosk: () => Promise<{ items: BaroMeltRecommendation[]; totalGuaranteedDucats: number }>;
       getSpecialWeapons: () => Promise<TradeableSpecialWeapon[]>;
@@ -133,6 +147,16 @@ declare global {
       getAlecaReport: () => Promise<VaultUpdatePayload | null>;
       refreshAlecaReport: () => Promise<VaultUpdatePayload | null>;
       onAlecaVaultUpdated: (cb: (update: VaultUpdatePayload) => void) => () => void;
+      aiProviders: (force?: boolean) => Promise<AiProviderInfo[]>;
+      aiGetPrefs: () => Promise<AiChatPrefs>;
+      aiSavePrefs: (patch: Partial<AiChatPrefs>) => Promise<AiChatPrefs>;
+      aiListThreads: () => Promise<ChatThread[]>;
+      aiGetMessages: (threadId: string) => Promise<ChatMessage[]>;
+      aiDeleteThread: (threadId: string) => Promise<boolean>;
+      aiSend: (input: { threadId?: string; text: string; provider?: AiProviderId; model?: string; page?: ChatPageContext | null }) => Promise<{ thread: ChatThread; message: ChatMessage }>;
+      aiCancel: (threadId: string) => Promise<boolean>;
+      aiOpenWorkspace: () => Promise<string>;
+      onAiChatEvent: (cb: (event: ChatStreamEvent) => void) => () => void;
     };
   }
 }
@@ -183,14 +207,16 @@ export type TabId =
   | 'platinum-sales'
   | 'baro-kiosk'
   | 'mastery-vault'
+  | 'planner'
   | 'riven-workshop'
   | 'arsenal-build'
   | 'advisor'
+  | 'chat'
   | 'settings';
 
 export const TAB_IDS: TabId[] = [
   'dashboard', 'advisor', 'trades', 'explore', 'inventory', 'history', 'platinum-sales', 'baro-kiosk',
-  'mastery-vault', 'riven-workshop', 'arsenal-build', 'settings'
+  'mastery-vault', 'planner', 'riven-workshop', 'arsenal-build', 'chat', 'settings'
 ];
 
 export type TradeKind = 'WTS' | 'WTB';
@@ -203,12 +229,29 @@ export interface Toast {
   detail?: string;
 }
 
+export type ChatPanelMode = 'closed' | 'side' | 'full';
+
+function readChatPanel(): ChatPanelMode {
+  try {
+    const v = localStorage.getItem('wt.chatPanel');
+    return v === 'side' || v === 'full' ? v : 'closed';
+  } catch {
+    return 'closed';
+  }
+}
+
 interface AppStore {
   activeTab: TabId;
   setActiveTab: (tab: TabId) => void;
+  /** The AI chat panel: hidden, docked beside the page, or covering it. */
+  chatPanel: ChatPanelMode;
+  setChatPanel: (mode: ChatPanelMode) => void;
+  toggleChat: () => void;
 
   inventory: InventoryItem[];
   completeSets: PrimeSet[];
+  /** Complete sets not offered for sale: you have never built the item, so they are your way to master it. */
+  heldSets: PrimeSet[];
   looseSales: LoosePlatSaleRecommendation[];
   baroKiosk: { items: BaroMeltRecommendation[]; totalGuaranteedDucats: number };
   specialWeapons: TradeableSpecialWeapon[];
@@ -227,6 +270,10 @@ interface AppStore {
   browseIndex: BrowseItem[];
   browseByName: Map<string, BrowseItem>;
   openItemName: string | null;
+  /** A question waiting for the AI chat to pick up (e.g. "Ask AI" on an item). */
+  chatDraft: string | null;
+  askAi: (question: string) => void;
+  takeChatDraft: () => string | null;
   trades: TradeRecord[];
   syncLedger: SyncLedgerEntry[];
   scanHistory: ScanHistoryEntry[];
@@ -320,10 +367,29 @@ export function describeMerges(results: any[]): string | undefined {
 
 export const useStore = create<AppStore>((set, get) => ({
   activeTab: 'dashboard',
-  setActiveTab: (activeTab) => set({ activeTab }),
+  // 'chat' is not a page: it opens the chat panel beside the current one. Going to a page from the
+  // full-view chat shrinks it back to the side so the page shows.
+  setActiveTab: (tab) => {
+    const panel = get().chatPanel;
+    if (tab === 'chat') get().setChatPanel(panel === 'closed' ? 'side' : panel);
+    else {
+      set({ activeTab: tab });
+      if (panel === 'full') get().setChatPanel('side');
+    }
+  },
+
+  chatPanel: readChatPanel(),
+  setChatPanel: (chatPanel) => {
+    try {
+      localStorage.setItem('wt.chatPanel', chatPanel);
+    } catch {}
+    set({ chatPanel });
+  },
+  toggleChat: () => get().setChatPanel(get().chatPanel === 'closed' ? 'side' : 'closed'),
 
   inventory: [],
   completeSets: [],
+  heldSets: [],
   looseSales: [],
   baroKiosk: { items: [], totalGuaranteedDucats: 0 },
   specialWeapons: [],
@@ -343,6 +409,16 @@ export const useStore = create<AppStore>((set, get) => ({
   browseIndex: [],
   browseByName: new Map(),
   openItemName: null,
+  chatDraft: null,
+  askAi: (question) => {
+    set({ chatDraft: question, openItemName: null });
+    if (get().chatPanel === 'closed') get().setChatPanel('side');
+  },
+  takeChatDraft: () => {
+    const d = get().chatDraft;
+    if (d) set({ chatDraft: null });
+    return d;
+  },
   trades: [],
   syncLedger: [],
   scanHistory: [],
@@ -616,6 +692,7 @@ export const useStore = create<AppStore>((set, get) => ({
       ]);
       get().fetchSyncLedger();
       get().fetchScanHistory();
+      api.getMasteryHeldSets?.().then(heldSets => set({ heldSets: heldSets || [] })).catch(() => undefined);
 
       set({
         inventory: inv || [],

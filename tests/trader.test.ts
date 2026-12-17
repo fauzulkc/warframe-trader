@@ -189,3 +189,17 @@ MR 12
     assert.ok(missingChamber.estimatedPlatCost > 0, 'Should include platinum cost');
   });
 });
+
+test('a complete set is offered for sale only once you have built or mastered the item', () => {
+  const part = (name: string): InventoryItem => ({ id: name, name, slug: name.toLowerCase().replace(/ /g, '_'), category: 'Secondary', quantity: 1, isMastered: false, requiredMR: 0, isTradeable: true });
+  const parts = ['Pyrana Prime Blueprint', 'Pyrana Prime Barrel', 'Pyrana Prime Receiver'].map(part);
+  const gear = (mastered: boolean): InventoryItem => ({ id: 'g', name: 'Pyrana Prime', slug: 'pyrana_prime', category: 'Secondary', quantity: 1, rank: mastered ? 30 : undefined, isMastered: mastered, requiredMR: 0, isTradeable: false });
+  const sells = (inv: InventoryItem[]) => tradeAdvisor.getCompleteSetsToSell(inv).some(s => s.name === 'Pyrana Prime');
+  const held = (inv: InventoryItem[]) => tradeAdvisor.getSetsKeptForMastery(inv).some(s => s.name === 'Pyrana Prime');
+
+  assert.equal(sells(parts), false, 'never built: keep the set to master it');
+  assert.equal(held(parts), true);
+  assert.equal(sells([...parts, gear(true)]), true, 'mastered: safe to sell');
+  assert.equal(sells([...parts, gear(false)]), true, 'built and levelling: the parts are spare');
+  assert.equal(held([...parts, gear(true)]), false);
+});

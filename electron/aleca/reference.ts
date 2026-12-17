@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { cachedJsonDir } from './paths';
+import { CURRENT_PRIME_ACCESS_SET } from './meta';
 import { loadCatalogItems } from '../ocr/catalog_data';
 import type { CatalogItem } from '../ocr/catalog';
 import type { RelicReward } from '../../shared/aleca';
@@ -264,12 +265,13 @@ export class Reference {
           setName: setNameOf(rw.name)
         });
       }
+      const flagged = Boolean(this.byPath.get(r.uniqueName)?.vaulted ?? this.byName.get(`${base} intact`.toLowerCase())?.vaulted);
       this.relicsByPath.set(split.base, {
         name: base,
         tier: relicTier(base),
         uniqueName: split.base,
         rewards,
-        vaulted: Boolean(this.byPath.get(r.uniqueName)?.vaulted ?? this.byName.get(`${base} intact`.toLowerCase())?.vaulted)
+        vaulted: this.dropsACurrentPrimeAccessSet(rewards) ? false : flagged || this.dropsAVaultedSet(rewards)
       });
     }
   }
@@ -291,6 +293,43 @@ export class Reference {
 
   relicTable(baseUniqueName: string): RelicTable | undefined {
     return this.relicsByPath.get(baseUniqueName);
+  }
+
+  /**
+   * A relic that can drop a part of a vaulted set must itself be vaulted —
+   * otherwise the set would still be farmable and would not be vaulted at all.
+   *
+   * Both data sources lag on this. When Update 45 vaulted Lavos, Cedo and Dual
+   * Zoren Prime (2026-12-09), neither @wfcd/items nor AlecaFrame's own dump
+   * vaulted the relics carrying their parts, so Meso D9, Lith C15 and Axi D6
+   * still read as in rotation and the advisor told you to grow those stacks
+   * "before it vaults". Deriving relic status from set status fixes that
+   * without a hard-coded list, and corrects the next vaulting too.
+   *
+   * It only ever adds vaulted, never clears it: a relic whose set has since
+   * been unvaulted (any Prime Legends set) keeps whatever the sources say, so
+   * the old Mag Prime relics stay vaulted while the new Perita ones do not.
+   */
+  /**
+   * The mirror, and the reason it is not the general rule: a relic that drops a
+   * part of a set in Prime Access right now is certainly not vaulted, but a
+   * relic dropping any other unvaulted set may well be — every old Mag Prime
+   * relic is vaulted while Mag Prime itself is unvaulted through Prime Legends,
+   * because new relics replaced the old ones. So this only trusts the narrow,
+   * dated list of sets currently on sale.
+   */
+  private dropsACurrentPrimeAccessSet(rewards: RelicReward[]): boolean {
+    return rewards.some(rw => {
+      const set = setNameOf(rw.name);
+      return set ? CURRENT_PRIME_ACCESS_SET.has(set.toLowerCase()) : false;
+    });
+  }
+
+  private dropsAVaultedSet(rewards: RelicReward[]): boolean {
+    return rewards.some(rw => {
+      const set = setNameOf(rw.name);
+      return set ? this.isSetVaulted(set) : false;
+    });
   }
 
   /** Is this named set currently vaulted (so relics for it stop dropping)? */

@@ -19,7 +19,8 @@ import {
   ArrowUpFromLine,
   ArrowDownToLine,
   Search,
-  Compass
+  Compass,
+  DatabaseZap
 } from 'lucide-react';
 import { ItemThumbnail, PlatinumIcon, DucatIcon } from '../components/WarframeIcons';
 
@@ -49,12 +50,8 @@ export const DashboardView: React.FC = () => {
     relicSynergies,
     alerts,
     systemStatus,
-    isIngesting,
     hasLoaded,
     setActiveTab,
-    ingestClipboard,
-    ingestBrowse,
-    ingestRecent,
     setPaletteOpen,
     openItem
   } = useStore();
@@ -118,7 +115,7 @@ export const DashboardView: React.FC = () => {
     { label: 'Buy', keys: 'Ctrl ⇧ B', icon: ArrowDownToLine, run: () => setPaletteOpen(true, 'buy') },
     { label: 'Search', keys: 'Ctrl K', icon: Search, run: () => setPaletteOpen(true) },
     { label: 'Explore', keys: 'Ctrl E', icon: Compass, run: () => setActiveTab('explore') },
-    { label: 'Paste screenshot', keys: 'Ctrl V', icon: Clipboard, run: () => ingestClipboard() }
+    { label: 'Sync vault', keys: 'AlecaFrame', icon: DatabaseZap, run: () => useStore.getState().refreshAleca() }
   ];
 
   return (
@@ -192,12 +189,13 @@ export const DashboardView: React.FC = () => {
           </button>
         </div>
 
+        <HeldForMastery />
+
         {completeSets.length === 0 ? (
           <div className="panel p-8 text-center">
             <PackageCheck className="w-6 h-6 mx-auto text-zinc-600" strokeWidth={1.5} />
-            <p className="text-sm text-zinc-300 mt-2">No complete sets yet</p>
-            <p className="text-xs text-zinc-500 mt-1">Import your Foundry or Inventory screens and finished sets appear here.</p>
-            <button onClick={() => useStore.getState().setSetupGuideOpen(true)} className="btn-secondary !text-xs mt-3 mx-auto">Open setup guide</button>
+            <p className="text-sm text-zinc-300 mt-2">No complete sets to sell</p>
+            <p className="text-xs text-zinc-500 mt-1">Sets show up here once AlecaFrame sees every part, and only for items you have already built or mastered.</p>
           </div>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
@@ -299,39 +297,68 @@ export const DashboardView: React.FC = () => {
         </section>
       </div>
 
-      {/* Import */}
-      <section className="panel p-5 flex flex-col md:flex-row md:items-center gap-4">
-        <div className="flex items-start gap-3 flex-1 min-w-0">
-          <ScanLine className="w-5 h-5 text-zinc-400 mt-0.5 shrink-0" strokeWidth={1.75} />
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-white">Import screenshots</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">Drop images anywhere or press <span className="kbd">Ctrl V</span>. Read on this PC — nothing is uploaded.</p>
-            <div className="flex flex-wrap items-center gap-1.5 mt-2">
-              <Radio className={`w-3.5 h-3.5 ${watched.length ? 'text-emerald-400' : 'text-zinc-600'}`} />
-              {watched.length === 0 && <span className="text-[11px] text-zinc-500">No screenshot folder found</span>}
-              {watched.map(f => (
-                <button key={f} onClick={() => window.electronAPI?.openPath(f)} title={`Open ${f}`} className="chip font-mono !font-normal hover:border-white/20 hover:text-white">
-                  <Folder className="w-3 h-3 text-zinc-500" />
-                  {shortPath(f)}
-                </button>
-              ))}
-              <button onClick={() => setActiveTab('settings')} className="text-[11px] text-zinc-500 hover:text-white ml-1">Manage</button>
-              <button onClick={() => setActiveTab('history')} className="text-[11px] text-zinc-500 hover:text-white ml-1">Sync history</button>
-            </div>
+      {/* Inventory source */}
+      <AlecaSourcePanel />
+    </div>
+  );
+};
+
+/** Where the inventory comes from: AlecaFrame's local snapshot, synced on every game sync. */
+const AlecaSourcePanel: React.FC = () => {
+  const { aleca, alecaStatus, isAlecaLoading, refreshAleca, setActiveTab } = useStore();
+  const ok = Boolean(alecaStatus?.watching);
+  const syncedAt = aleca?.vault.readAt ?? alecaStatus?.lastSyncAt;
+  return (
+    <section className="panel p-5 flex flex-col md:flex-row md:items-center gap-4">
+      <div className="flex items-start gap-3 flex-1 min-w-0">
+        <DatabaseZap className="w-5 h-5 text-zinc-400 mt-0.5 shrink-0" strokeWidth={1.75} />
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-white">Inventory from AlecaFrame</h2>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Rebuilt from AlecaFrame&apos;s snapshot on this PC every time the game syncs, and checked every{' '}
+            {Math.round((alecaStatus?.pollEveryMs ?? 60_000) / 1000)}s. Screenshots are no longer imported.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-zinc-500">
+            <span className={`w-2 h-2 rounded-full ${ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <span>
+              {ok
+                ? `Synced ${syncedAt ? new Date(syncedAt).toLocaleString() : 'just now'}`
+                : alecaStatus?.waitingForAleca
+                  ? 'Waiting for AlecaFrame to write its snapshot'
+                  : alecaStatus?.problem ?? alecaStatus?.error ?? 'Starting…'}
+            </span>
+            {aleca && <span>· {aleca.report.summary.relicCount} relics · {aleca.vault.parts.length} prime part kinds · {aleca.vault.mods.length} mod kinds</span>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <button onClick={() => ingestClipboard()} disabled={isIngesting} className="btn-gold">
-            <Clipboard className="w-4 h-4" /> Paste
-          </button>
-          <button onClick={() => ingestBrowse()} disabled={isIngesting} className="btn-secondary">
-            <FolderOpen className="w-4 h-4" /> Files…
-          </button>
-          <button onClick={() => ingestRecent(25)} disabled={isIngesting || watched.length === 0} className="btn-secondary" title="Parse the 25 newest images in your watched folders">
-            <History className="w-4 h-4" /> Newest 25
-          </button>
-        </div>
-      </section>
+      </div>
+      <div className="flex flex-wrap gap-2 shrink-0">
+        <button onClick={() => refreshAleca()} disabled={isAlecaLoading} className="btn-gold">
+          <DatabaseZap className="w-4 h-4" /> Sync vault
+        </button>
+        <button onClick={() => setActiveTab('advisor')} className="btn-secondary">
+          Vault Advisor
+        </button>
+      </div>
+    </section>
+  );
+};
+
+/** Complete sets kept back because the item was never built: build and master it first. */
+export const HeldForMastery: React.FC = () => {
+  const heldSets = useStore(s => s.heldSets);
+  const openItem = useStore(s => s.openItem);
+  if (!heldSets.length) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-zinc-400">
+      <ShieldAlert className="w-3.5 h-3.5 text-amber-300/80" />
+      <span>
+        Kept for mastery: {heldSets.length} complete set{heldSets.length === 1 ? '' : 's'} you have never built. Build and master first, then sell:
+      </span>
+      {heldSets.map(s => (
+        <button key={s.name} onClick={() => openItem(s.name)} className="chip !cursor-pointer hover:!text-zinc-100">
+          {s.name}
+        </button>
+      ))}
     </div>
   );
 };

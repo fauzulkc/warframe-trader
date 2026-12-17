@@ -68,7 +68,7 @@ export const CommandPalette: React.FC = () => {
 
   const commands = useMemo<Row[]>(() => [
     ...NAV.map(n => ({ kind: 'command' as const, id: `go-${n.id}`, label: n.label, hint: n.hint, icon: n.icon, section: 'Go to', run: () => store.setActiveTab(n.id) })),
-    { kind: 'command', id: 'paste', label: 'Parse clipboard screenshot', hint: 'Ctrl+V anywhere', icon: Clipboard, section: 'Actions', run: () => store.ingestClipboard() },
+    { kind: 'command', id: 'sync-vault', label: 'Sync vault from AlecaFrame', hint: 'Re-read your inventory now', icon: RefreshCw, section: 'Actions', run: () => store.refreshAleca() },
     { kind: 'command', id: 'browse', label: 'Import screenshot files…', hint: 'Pick images from disk', icon: FolderOpen, section: 'Actions', run: () => store.ingestBrowse() },
     { kind: 'command', id: 'recent', label: 'Re-scan newest screenshots', hint: 'Last 25 images in watched folders', icon: History, section: 'Actions', run: () => store.ingestRecent(25) },
     { kind: 'command', id: 'prices', label: 'Sync prices from warframe.market', hint: 'Refresh every tradeable item', icon: RefreshCw, section: 'Actions', run: () => store.syncAllLivePrices() },

@@ -7,7 +7,7 @@ import { NAV, type NavEntry } from './nav';
 const GROUPS: NavEntry['group'][] = ['Trade', 'Collection', 'Tools', 'System'];
 
 export const Sidebar: React.FC = () => {
-  const { activeTab, setActiveTab, inventory, completeSets, looseSales, baroKiosk, relicSynergies, systemStatus } = useStore();
+  const { activeTab, setActiveTab, chatPanel, toggleChat, aleca, inventory, completeSets, looseSales, baroKiosk, relicSynergies, systemStatus } = useStore();
 
   const badges: Partial<Record<NavEntry['id'], string | undefined>> = {
     'platinum-sales': completeSets.length + looseSales.length ? String(completeSets.length + looseSales.length) : undefined,
@@ -38,12 +38,12 @@ export const Sidebar: React.FC = () => {
             <div className="space-y-0.5 pl-3 -ml-3">
               {NAV.filter(n => n.group === group).map(item => {
                 const Icon = item.icon;
-                const isActive = activeTab === item.id;
+                const isActive = item.id === 'chat' ? chatPanel !== 'closed' : activeTab === item.id;
                 const badge = badges[item.id];
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => (item.id === 'chat' ? toggleChat() : setActiveTab(item.id))}
                     aria-current={isActive ? 'page' : undefined}
                     title={`${item.hint} (Ctrl+${item.shortcut || ","})`}
                     className="nav-item"
@@ -69,12 +69,12 @@ export const Sidebar: React.FC = () => {
       <div className="m-3 p-3 rounded-xl border border-white/[0.06] bg-white/[0.02] space-y-2">
         <div className="flex items-center gap-2 text-[11px] text-zinc-300">
           <WifiOff className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
-          <span>Screenshots read on this PC</span>
+          <span>Inventory from AlecaFrame</span>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-zinc-500">
           <HardDrive className="w-3.5 h-3.5" strokeWidth={1.75} />
           <span className="truncate">
-            {systemStatus ? `${systemStatus.watchedFolders.length} folder${systemStatus.watchedFolders.length === 1 ? '' : 's'} watched` : 'Starting…'}
+            {aleca ? `Synced ${new Date(aleca.vault.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · read on this PC` : 'Waiting for AlecaFrame…'}
           </span>
         </div>
       </div>

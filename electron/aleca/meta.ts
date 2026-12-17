@@ -90,6 +90,26 @@ export const PRIME_LEGENDS_RELIC_SET = new Set(PRIME_LEGENDS_RELICS.map(n => n.t
  */
 export const VAULTED_IN_UPDATE_45: string[] = ['Lavos Prime', 'Cedo Prime', 'Dual Zoren Prime'];
 
+/**
+ * The sets in Prime Access right now, so their relics are the most farmable in
+ * the game — the opposite of vaulted.
+ *
+ * Needed because both data sources mark a brand-new Prime Access relic as
+ * vaulted until someone curates it: all twelve Kullervo Prime Access relics
+ * (Axi A24/K13/K14, Lith A14/R6, Meso S16/V18/V20/V21, Neo A17/C12/R6) read as
+ * vaulted a week after release, which had the advisor telling you a Rauta
+ * Prime part's "price will not get better" when a Prime Access part's price
+ * only falls while the access period runs.
+ *
+ * THIS LIST EXPIRES. It is right only for the Prime Access current at
+ * KNOWLEDGE_AS_OF; when the next one ships, replace it, because leaving a
+ * vaulted set here would claim its relics still drop. Being out of date here
+ * is worse than being empty — an empty list just defers to the sources.
+ */
+export const CURRENT_PRIME_ACCESS: string[] = ['Kullervo Prime', 'Rauta Prime', 'Vitrica Prime'];
+
+export const CURRENT_PRIME_ACCESS_SET = new Set(CURRENT_PRIME_ACCESS.map(n => n.toLowerCase()));
+
 /** Where a mod comes from, which decides whether buying beats farming. */
 import ARCANE_DATA from '../data/arcanes.json';
 

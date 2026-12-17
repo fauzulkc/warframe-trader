@@ -141,6 +141,26 @@ export interface AlecaVault {
 
   /** Items that resolved to no known name, for diagnostics. */
   unresolved: string[];
+
+  /**
+   * Raw holdings by game path, for the foundry planner. Optional so a report
+   * written before the planner existed still loads.
+   */
+  holdings?: VaultHoldings;
+}
+
+/** What the account holds, keyed by the game's item paths (the keys recipes use). */
+export interface VaultHoldings {
+  /** Unbuilt blueprints (the Recipes bucket). */
+  blueprints: Record<string, number>;
+  /** Built parts, resources and other stackables (the MiscItems bucket). */
+  items: Record<string, number>;
+  /** Copies of each weapon, frame or companion owned, which some recipes consume. */
+  gear: Record<string, number>;
+  /** Affinity ever earned on each item, including ones since sold. */
+  xp: Record<string, number>;
+  /** What is building in the foundry right now. */
+  foundry: { blueprint: string; readyAt: string }[];
 }
 
 export type Confidence = 'high' | 'medium' | 'low';

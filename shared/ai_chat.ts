@@ -214,6 +214,7 @@ export function parseCliLine(provider: AiProviderId, line: string, state: Stream
     return [{ kind: 'text', text: line + '\n' }];
   }
   if (!obj || typeof obj !== 'object') return [];
+  if (typeof obj.event === 'string') return parseAgyEvent(obj);
   const out: CliEvent[] = [];
   const sid = obj.session_id ?? obj.sessionId ?? obj.conversation_id ?? obj.conversationId;
   if ((obj.type === 'system' && obj.subtype === 'init') || (sid && obj.type === 'result')) {
@@ -274,6 +275,38 @@ export function parseCliLine(provider: AiProviderId, line: string, state: Stream
   return out;
 }
 
+/** agy's stream: {event: init | step_update | result}, text in step_update.text_delta. */
+function parseAgyEvent(obj: any): CliEvent[] {
+  const out: CliEvent[] = [];
+  switch (obj.event) {
+    case 'init':
+      if (typeof obj.conversation_id === 'string') out.push({ kind: 'session', id: obj.conversation_id });
+      break;
+    case 'step_update': {
+      const s = obj.step_update ?? {};
+      if (s.step_type === 'agent_response' && typeof s.text_delta === 'string' && s.text_delta) out.push({ kind: 'text', text: s.text_delta });
+      else if (s.step_type === 'tool' && s.state === 'ACTIVE') out.push({ kind: 'activity', label: describeTool(s.tool_name ?? s.tool_info?.name ?? 'tool', lowerKeys(s.tool_info?.parameters)) });
+      break;
+    }
+    case 'result': {
+      const r = obj.result ?? {};
+      if (typeof r.conversation_id === 'string') out.push({ kind: 'session', id: r.conversation_id });
+      out.push({ kind: 'result', text: typeof r.response === 'string' ? r.response : '', isError: r.status !== undefined && r.status !== 'SUCCESS' });
+      break;
+    }
+    case 'error':
+      out.push({ kind: 'result', text: String(obj.error?.message ?? obj.message ?? 'agy reported an error'), isError: true });
+      break;
+  }
+  return out;
+}
+
+/** agy names tool parameters "Path", "Query"; describeTool expects snake/lower case. */
+function lowerKeys(o: unknown): Record<string, unknown> {
+  if (!o || typeof o !== 'object') return {};
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (c, i) => (i ? '_' : '') + c.toLowerCase()), v]));
+}
+
 /** A thread title from its first question. */
 export function titleFrom(text: string): string {
   const one = text.replace(/\s+/g, ' ').trim();
@@ -282,3 +315,40 @@ export function titleFrom(text: string): string {
 
 /** Strict ids and model names only: they reach a command line. */
 export const SAFE_ARG = /^[A-Za-z0-9._:\-\[\]=,]{1,80}$/;
+
+/* ------------------------------------------------------------------ */
+/* Page context: what the user is looking at when they ask.            */
+
+export interface ChatPageContext {
+  /** App view id, e.g. 'trades'. */
+  view: string;
+  /** Its label, e.g. 'Trades'. */
+  label: string;
+  /** Item whose card is open, if any. */
+  item?: string;
+}
+
+/** Per view: what the page shows and which snapshot files answer questions about it. */
+export const VIEW_FOCUS: Record<string, string> = {
+  dashboard: 'It shows platinum and ducat totals, complete sets and spare parts. Start from data/account.json, data/advisor_summary.json and data/inventory.jsonl.',
+  advisor: 'It is the Vault Advisor: what to sell, crack or keep. Start from data/advisor_summary.json, the data/advisor_*.jsonl files and data/vault_relics.jsonl.',
+  trades: 'It lists trade history and trading stats. Start from data/trades.jsonl and data/trade_stats.json.',
+  explore: 'It is the item browser with live market prices. Start from data/price_watchers.jsonl, data/inventory.jsonl and data/vault_parts.jsonl.',
+  inventory: 'It lists items read from screenshots. Start from data/inventory.jsonl and data/vault_parts.jsonl.',
+  history: 'It shows recent screenshot scans and vault syncs. Start from data/scan_history.jsonl.',
+  'platinum-sales': 'It lists what can be sold for platinum. Start from data/inventory.jsonl, data/vault_parts.jsonl and the advisor sell sections.',
+  'baro-kiosk': "It is about melting duplicates into ducats for Baro Ki'Teer. Start from ducatValue in data/inventory.jsonl, data/vault_parts.jsonl and ducats in data/account.json.",
+  'mastery-vault': 'It covers mastery progress and relics. Start from data/vault_gear.jsonl, data/vault_relics.jsonl and data/advisor_relic_demand.jsonl.',
+  'riven-workshop': 'It grades rivens and prices them. Start from data/vault_mods.jsonl and data/trades.jsonl.',
+  'arsenal-build': 'It plans weapon and warframe builds. Start from data/vault_gear.jsonl, data/vault_mods.jsonl and data/vault_loadouts.jsonl.'
+};
+
+/** One bracketed line that tells the assistant where the user is in the app. */
+export function pageNote(page?: ChatPageContext | null): string {
+  if (!page?.label) return '';
+  const label = page.label.replace(/[\r\n\]]/g, ' ').slice(0, 60);
+  const item = page.item?.replace(/[\r\n"\]]/g, ' ').slice(0, 80);
+  const where = `The user is on the "${label}" page of the app${item ? `, with the item card for "${item}" open` : ''}.`;
+  const focus = VIEW_FOCUS[page.view] ?? '';
+  return `[${where}${focus ? ' ' + focus : ''} Answer with that in mind unless the question is clearly about something else.]`;
+}

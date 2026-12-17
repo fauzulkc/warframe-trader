@@ -11,6 +11,8 @@ import {
   ArrowLeftRight,
   BookText,
   Brain,
+  MessageSquareText,
+  Hammer,
   type LucideIcon
 } from 'lucide-react';
 import type { TabId } from '../store/useStore';
@@ -33,8 +35,10 @@ export const NAV: NavEntry[] = [
   { id: 'explore', label: 'Explore', hint: 'Browse every item with pictures, filters and quick trade', icon: Compass, group: 'Collection', shortcut: '6' },
   { id: 'inventory', label: 'Inventory', hint: 'Everything parsed from your screenshots', icon: Package, group: 'Collection', shortcut: '7' },
   { id: 'history', label: 'Sync History', hint: 'Every screenshot sync, by source — undo any of them', icon: BookText, group: 'Collection', shortcut: 'H' },
+  { id: 'planner', label: 'Foundry Planner', hint: 'Recipes, foundry queue, mastery and where to farm each part', icon: Hammer, group: 'Collection', shortcut: 'P' },
   { id: 'mastery-vault', label: 'Mastery & Relics', hint: 'Protected copies and relic matches', icon: PackageCheck, group: 'Collection', shortcut: '8' },
   { id: 'riven-workshop', label: 'Riven Workshop', hint: 'Grade a riven and decide keep, sell or reroll', icon: Sparkles, group: 'Tools', shortcut: '9' },
   { id: 'arsenal-build', label: 'Arsenal Builds', hint: 'Loadouts from the mods you own', icon: Crosshair, group: 'Tools', shortcut: '0' },
+  { id: 'chat', label: 'AI Chat', hint: 'Ask Claude, Cursor or Antigravity about your vault, trades and prices', icon: MessageSquareText, group: 'Tools', shortcut: 'J' },
   { id: 'settings', label: 'Settings', hint: 'Folders, sync schedule and local system', icon: Settings, group: 'System', shortcut: ',' }
 ];

@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Advisory & Sets
   getCompleteSets: () => ipcRenderer.invoke('get-complete-sets'),
+  getMasteryHeldSets: () => ipcRenderer.invoke('get-mastery-held-sets'),
   getLooseSales: () => ipcRenderer.invoke('get-loose-sales'),
   getBaroKiosk: () => ipcRenderer.invoke('get-baro-kiosk'),
   getSpecialWeapons: () => ipcRenderer.invoke('get-special-weapons'),
@@ -68,6 +69,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('watch-report', handler);
   },
 
+  // Auto-update
+  getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
+  checkForUpdate: () => ipcRenderer.invoke('check-for-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  onUpdateStatus: (callback: (status: unknown) => void) => {
+    const handler = (_: any, status: unknown) => callback(status);
+    ipcRenderer.on('update-status', handler);
+    return () => ipcRenderer.removeListener('update-status', handler);
+  },
+
   // Explore & search
   getBrowseIndex: () => ipcRenderer.invoke('get-browse-index'),
   getItemDetails: (name: string) => ipcRenderer.invoke('get-item-details', name),
@@ -86,6 +97,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const handler = (_: any, update: unknown) => callback(update);
     ipcRenderer.on('aleca-vault-updated', handler);
     return () => ipcRenderer.removeListener('aleca-vault-updated', handler);
+  },
+
+  // AI chat (local CLIs)
+  aiProviders: (force?: boolean) => ipcRenderer.invoke('ai-providers', force),
+  aiGetPrefs: () => ipcRenderer.invoke('ai-get-prefs'),
+  aiSavePrefs: (patch: unknown) => ipcRenderer.invoke('ai-save-prefs', patch),
+  aiListThreads: () => ipcRenderer.invoke('ai-list-threads'),
+  aiGetMessages: (threadId: string) => ipcRenderer.invoke('ai-get-messages', threadId),
+  aiDeleteThread: (threadId: string) => ipcRenderer.invoke('ai-delete-thread', threadId),
+  aiSend: (input: unknown) => ipcRenderer.invoke('ai-send', input),
+  aiCancel: (threadId: string) => ipcRenderer.invoke('ai-cancel', threadId),
+  aiOpenWorkspace: () => ipcRenderer.invoke('ai-open-workspace'),
+  onAiChatEvent: (callback: (event: unknown) => void) => {
+    const handler = (_: any, event: unknown) => callback(event);
+    ipcRenderer.on('ai-chat-event', handler);
+    return () => ipcRenderer.removeListener('ai-chat-event', handler);
   },
 
   // Local system

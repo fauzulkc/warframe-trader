@@ -27,7 +27,8 @@ export default defineConfig(({ mode }) => ({
                     // Everything else (catalog JSON, chokidar) is bundled into main.js.
                     // tesseract.js spawns a worker script from its package folder and
                     // sql.js loads its .wasm next to its JS, so both stay on disk.
-                    external: ['electron', 'tesseract.js', 'sql.js']
+                    // electron-updater resolves its providers at runtime, so it stays external too.
+                    external: ['electron', 'tesseract.js', 'sql.js', 'electron-updater']
                   }
                 }
               }

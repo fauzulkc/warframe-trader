@@ -87,6 +87,26 @@ for (const item of new Items({ category: ['Arcanes'] })) {
 
 out.sort((a, b) => a.name.localeCompare(b.name));
 
+// Fail loudly rather than shipping a thin file.
+//
+// Everything above is a filter over the @wfcd/items catalogue, keyed on the
+// category name and on levelStats having more than one entry. If a later
+// release renames the category or reshapes those stats, every item drops out
+// and this writes `[]` — and `[]` is valid JSON, so tsc passes, electron-builder
+// packages it, check:release is happy, and the first sign of trouble is a user
+// opening the advisor to an empty arcane table.
+//
+// The floor is well under the 120 this finds today but far above what a partial
+// reshape would leave, so losing most of the catalogue trips it too.
+const FLOOR = 100;
+if (out.length < FLOOR) {
+  throw new Error(
+    `[arcanes] Only ${out.length} arcanes built, expected at least ${FLOOR}. ` +
+      `@wfcd/items has probably renamed the Arcanes category or reshaped levelStats; ` +
+      `electron/data/arcanes.json left unchanged.`
+  );
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.join(here, '..', 'electron', 'data', 'arcanes.json');
 fs.mkdirSync(path.dirname(target), { recursive: true });

@@ -93,15 +93,15 @@ export const CaptureSettings: React.FC = () => {
           <Keyboard className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-semibold text-white">Screenshot hotkey</h3>
+          <h3 className="text-[15px] font-semibold text-white">Price-check hotkey</h3>
           <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
-            Press it in game: the app saves a screenshot and adds what it reads to your inventory. Works while Warframe has focus.
+            Press it in game to read what is on screen, such as a relic reward choice, and see current prices. It never changes your inventory. Works while Warframe has focus.
           </p>
         </div>
         <button
           role="switch"
           aria-checked={settings.captureEnabled}
-          aria-label="Screenshot hotkey on"
+          aria-label="Price-check hotkey on"
           onClick={() => apply({ captureEnabled: !settings.captureEnabled })}
           className={`relative w-11 h-6 rounded-full border transition-colors shrink-0 ${settings.captureEnabled ? 'bg-plat/80 border-plat' : 'bg-white/[0.06] border-white/[0.12]'}`}
         >

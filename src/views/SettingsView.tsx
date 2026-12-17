@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import {
-  Folder,
-  FolderPlus,
-  Plus,
-  Trash2,
   Clock,
   Bell,
   Check,
@@ -13,14 +9,13 @@ import {
   Cpu,
   Database,
   RefreshCw,
-  CheckCircle2,
-  CircleDashed,
   WifiOff,
-  ExternalLink,
   UserRound,
-  ListChecks
+  ListChecks,
+  ArrowDownToLine,
+  DatabaseZap
 } from 'lucide-react';
-import type { DetectedScreenshotFolder } from '@shared/types';
+import type { UpdateStatus } from '../store/useStore';
 import { CaptureSettings } from '../components/CaptureSettings';
 
 const Section: React.FC<{ icon: React.ReactNode; title: string; description: string; aside?: React.ReactNode; children?: React.ReactNode }> = ({
@@ -56,8 +51,63 @@ const Toggle: React.FC<{ on: boolean; onChange: (v: boolean) => void; label: str
 );
 
 /** Kept short and pickable rather than a number field: a value is a choice, not a measurement. */
+/** Auto-update state from the main process; the app updates itself, this just shows it. */
+const UpdatePanel: React.FC = () => {
+  const [status, setStatus] = useState<UpdateStatus>({ stage: 'idle' });
+
+  useEffect(() => {
+    const api = window.electronAPI;
+    if (!api) return;
+    api.getUpdateStatus().then(setStatus).catch(() => {});
+    return api.onUpdateStatus(setStatus);
+  }, []);
+
+  const busy = status.stage === 'checking' || status.stage === 'downloading';
+  const line = () => {
+    switch (status.stage) {
+      case 'checking': return 'Checking for updates…';
+      case 'available': return `Version ${status.version} found — downloading in the background.`;
+      case 'downloading': return `Downloading ${status.version ?? 'update'} — ${status.percent ?? 0}%`;
+      case 'ready': return `Version ${status.version} is ready. It installs when you quit, or restart now.`;
+      case 'none': return 'You are on the latest version.';
+      case 'unsupported': return 'The portable build cannot update itself — download the installer to get updates.';
+      case 'error': return `Could not check: ${status.error}`;
+      default: return 'Updates are checked automatically a few times a day.';
+    }
+  };
+
+  return (
+    <Section
+      icon={<ArrowDownToLine className="w-4 h-4 text-plat" />}
+      title="Updates"
+      description="New versions are downloaded in the background and installed when you quit."
+      aside={
+        status.stage === 'ready' ? (
+          <button onClick={() => window.electronAPI?.installUpdate()} className="btn-primary !py-1 !text-xs">
+            <RefreshCw className="w-3.5 h-3.5" /> Restart &amp; install
+          </button>
+        ) : (
+          <button
+            onClick={() => window.electronAPI?.checkForUpdate().then(setStatus).catch(() => {})}
+            disabled={busy || status.stage === 'unsupported'}
+            className="btn-secondary !py-1 !text-xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> Check now
+          </button>
+        )
+      }
+    >
+      <p className="text-xs text-zinc-400">{line()}</p>
+      {status.stage === 'downloading' && (
+        <div className="h-1.5 rounded-full bg-black/40 overflow-hidden">
+          <div className="h-full bg-[#d6b25e] transition-all" style={{ width: `${status.percent ?? 0}%` }} />
+        </div>
+      )}
+    </Section>
+  );
+};
+
 const VAULT_SYNC_CHOICES = [
-  { seconds: 0, label: 'Off' },
   { seconds: 15, label: '15 sec' },
   { seconds: 30, label: '30 sec' },
   { seconds: 60, label: '1 min' },
@@ -65,25 +115,19 @@ const VAULT_SYNC_CHOICES = [
 ];
 
 export const SettingsView: React.FC = () => {
-  const { settings, systemStatus, alecaStatus, fetchAllData, fetchSystemStatus, pushToast, savePlayerMR } = useStore();
-  const [folders, setFolders] = useState<string[]>(settings.screenshotFolders || []);
-  const [newFolderInput, setNewFolderInput] = useState('');
+  const { settings, systemStatus, alecaStatus, fetchAllData, fetchSystemStatus, pushToast, savePlayerMR, refreshAleca } = useStore();
   const [pollInterval, setPollInterval] = useState(settings.pollIntervalMinutes || 10);
-  // 0 is a real value (sweep off), so ?? rather than ||.
-  const [vaultSync, setVaultSync] = useState(settings.vaultSyncIntervalSeconds ?? 60);
+  const [vaultSync, setVaultSync] = useState(settings.vaultSyncIntervalSeconds || 60);
   const [playerMR, setPlayerMR] = useState(settings.playerMasteryRank ?? 16);
   const [minimizeToTray, setMinimizeToTray] = useState(settings.minimizeToTray !== false);
-  const [detected, setDetected] = useState<DetectedScreenshotFolder[]>(systemStatus?.detectedFolders ?? []);
-  const [isDetecting, setIsDetecting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   // False until a rank is actually stored (the slider shows the default 16 before that)
   const [mrStored, setMrStored] = useState(true);
 
   // Settings arrive asynchronously on first load
   useEffect(() => {
-    setFolders(settings.screenshotFolders || []);
     setPollInterval(settings.pollIntervalMinutes || 10);
-    setVaultSync(settings.vaultSyncIntervalSeconds ?? 60);
+    setVaultSync(settings.vaultSyncIntervalSeconds || 60);
     setMinimizeToTray(settings.minimizeToTray !== false);
   }, [settings]);
 
@@ -114,40 +158,14 @@ export const SettingsView: React.FC = () => {
     fetchSystemStatus();
   };
 
-  useEffect(() => {
-    if (systemStatus) setDetected(systemStatus.detectedFolders);
-  }, [systemStatus]);
-
   const dirty =
-    JSON.stringify(folders) !== JSON.stringify(settings.screenshotFolders || []) ||
     pollInterval !== settings.pollIntervalMinutes ||
-    vaultSync !== (settings.vaultSyncIntervalSeconds ?? 60) ||
+    vaultSync !== (settings.vaultSyncIntervalSeconds || 60) ||
     minimizeToTray !== (settings.minimizeToTray !== false);
-
-  const addFolder = (folder: string) => {
-    const f = folder.trim();
-    if (f && !folders.some(x => x.toLowerCase() === f.toLowerCase())) setFolders([...folders, f]);
-  };
-
-  const pickFolder = async () => {
-    const picked = await window.electronAPI?.pickFolder();
-    if (picked) addFolder(picked);
-  };
-
-  const redetect = async () => {
-    if (!window.electronAPI) return;
-    setIsDetecting(true);
-    try {
-      setDetected(await window.electronAPI.detectScreenshotFolders());
-    } finally {
-      setIsDetecting(false);
-    }
-  };
 
   const handleSave = async () => {
     if (!window.electronAPI) return;
     await window.electronAPI.saveSettings({
-      screenshotFolders: folders,
       pollIntervalMinutes: pollInterval,
       vaultSyncIntervalSeconds: vaultSync,
       minimizeToTray
@@ -161,7 +179,7 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="max-w-4xl space-y-5 stagger">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-xs text-zinc-400">Changes apply when you save. The folder watcher restarts immediately.</p>
+        <p className="text-xs text-zinc-400">Changes apply when you save.</p>
         <button onClick={() => useStore.getState().setSetupGuideOpen(true)} className="btn-secondary ml-auto">
           <ListChecks className="w-4 h-4" /> Setup guide
         </button>
@@ -171,95 +189,39 @@ export const SettingsView: React.FC = () => {
         </button>
       </div>
 
-      {/* Screenshot folders */}
+      {/* Vault sync */}
       <Section
-        icon={<HardDrive className="w-4 h-4 text-plat" />}
-        title="Screenshot folders"
-        description="New images saved here are parsed automatically. If none are set, the folders Windows reports below are used."
+        icon={<RefreshCw className="w-4 h-4 text-emerald-400" />}
+        title="Inventory from AlecaFrame"
+        description="Your whole inventory is rebuilt from AlecaFrame's snapshot on this PC, the moment the game syncs. The check below is a backup in case a change goes unnoticed. Screenshots are never used for inventory."
+        aside={<button onClick={() => refreshAleca()} className="btn-secondary !py-1.5 !text-xs"><DatabaseZap className="w-3.5 h-3.5" /> Sync vault</button>}
       >
-        <div className="space-y-1.5">
-          {folders.length === 0 && (
-            <p className="text-xs text-zinc-500 px-1">Using detected folders.</p>
-          )}
-          {folders.map((f, idx) => (
-            <div key={f} className="flex items-center gap-2 p-2.5 rounded-xl bg-black/25 border border-white/[0.05] text-xs">
-              <Folder className="w-4 h-4 text-orokin shrink-0" />
-              <span className="font-mono text-zinc-200 truncate selectable flex-1">{f}</span>
-              <button onClick={() => window.electronAPI?.openPath(f)} className="icon-btn !w-7 !h-7" title="Open in Explorer">
-                <ExternalLink className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => setFolders(folders.filter((_, i) => i !== idx))}
-                className="icon-btn !w-7 !h-7 hover:!text-rose-300 hover:!bg-rose-500/10"
-                title="Stop watching"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
+        <p className="eyebrow mb-2">Backup check</p>
+        <div className="segmented-control">
+          {VAULT_SYNC_CHOICES.map(c => (
+            <button
+              key={c.seconds}
+              onClick={() => setVaultSync(c.seconds)}
+              className={`segmented-item ${vaultSync === c.seconds ? 'segmented-item-active' : ''}`}
+            >
+              {c.label}
+            </button>
           ))}
         </div>
-
-        <div className="flex gap-2">
-          <input
-            type="text"
-            placeholder="Paste a folder path…"
-            value={newFolderInput}
-            onChange={e => setNewFolderInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                addFolder(newFolderInput);
-                setNewFolderInput('');
-              }
-            }}
-            className="input-modern flex-1 font-mono text-xs"
-          />
-          <button
-            onClick={() => {
-              addFolder(newFolderInput);
-              setNewFolderInput('');
-            }}
-            disabled={!newFolderInput.trim()}
-            className="btn-secondary"
-          >
-            <Plus className="w-4 h-4" /> Add
+        <p className="mt-2 text-[11px] text-zinc-500">
+          {alecaStatus?.polling
+            ? `Checking every ${Math.round((alecaStatus.pollEveryMs ?? 0) / 1000)}s · last synced ${
+                alecaStatus.lastSyncAt ? new Date(alecaStatus.lastSyncAt).toLocaleTimeString() : 'not yet'
+              }`
+            : alecaStatus?.waitingForAleca
+              ? 'Waiting for AlecaFrame to write its first snapshot — sync starts by itself once it does.'
+              : 'Starting the AlecaFrame watcher…'}
+        </p>
+        {alecaStatus?.root && (
+          <button onClick={() => window.electronAPI?.openPath(alecaStatus.root)} className="mt-1 block font-mono text-[10.5px] text-zinc-500 hover:text-zinc-300 truncate max-w-full" title="Open the AlecaFrame folder">
+            {alecaStatus.root}
           </button>
-          <button onClick={pickFolder} className="btn-secondary">
-            <FolderPlus className="w-4 h-4" /> Browse…
-          </button>
-        </div>
-
-        {/* System-detected locations */}
-        <div className="pt-3 border-t border-white/[0.06]">
-          <div className="flex items-center justify-between mb-2">
-            <span className="eyebrow">Found on this PC</span>
-            <button onClick={redetect} className="btn-ghost" disabled={isDetecting}>
-              <RefreshCw className={`w-3.5 h-3.5 ${isDetecting ? 'animate-spin' : ''}`} /> Re-detect
-            </button>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {detected.map(d => {
-              const added = folders.some(f => f.toLowerCase() === d.path.toLowerCase());
-              return (
-                <div key={d.path} className={`p-3 rounded-xl border text-xs ${d.exists ? 'border-white/[0.07] bg-white/[0.02]' : 'border-dashed border-white/[0.06] opacity-60'}`}>
-                  <div className="flex items-center gap-2">
-                    {d.exists ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <CircleDashed className="w-3.5 h-3.5 text-zinc-500" />}
-                    <span className="text-zinc-200 font-medium truncate">{d.source}</span>
-                    {d.exists && (
-                      <button
-                        onClick={() => addFolder(d.path)}
-                        disabled={added}
-                        className="ml-auto text-[11px] text-plat hover:underline disabled:text-zinc-500 disabled:no-underline"
-                      >
-                        {added ? 'Added' : 'Add'}
-                      </button>
-                    )}
-                  </div>
-                  <p className="font-mono text-[10.5px] text-zinc-500 mt-1 truncate selectable" title={d.path}>{d.path}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </Section>
 
       {/* In-app screenshot hotkey */}
@@ -269,7 +231,7 @@ export const SettingsView: React.FC = () => {
       <Section
         icon={<WifiOff className="w-4 h-4 text-emerald-400" />}
         title="Local processing"
-        description="Screenshots, OCR and item matching never leave this PC. Only the price sync below talks to warframe.market."
+        description="The AlecaFrame snapshot, screen reading and item matching never leave this PC. Only the price sync talks to warframe.market."
         aside={<span className="chip !text-emerald-300 !border-emerald-500/30 !bg-emerald-500/10">Offline OCR</span>}
       >
         <div className="grid sm:grid-cols-3 gap-2 text-xs">
@@ -314,34 +276,6 @@ export const SettingsView: React.FC = () => {
         </div>
       </Section>
 
-      {/* Vault sync */}
-      <Section
-        icon={<RefreshCw className="w-4 h-4 text-emerald-400" />}
-        title="Vault sync"
-        description="AlecaFrame's snapshot is watched for changes, so a sync normally happens the moment the game syncs. This is how often to check it anyway, in case a file change goes unnoticed. Nothing leaves your PC."
-      >
-        <div className="segmented-control">
-          {VAULT_SYNC_CHOICES.map(c => (
-            <button
-              key={c.seconds}
-              onClick={() => setVaultSync(c.seconds)}
-              className={`segmented-item ${vaultSync === c.seconds ? 'segmented-item-active' : ''}`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-zinc-500">
-          {alecaStatus?.polling
-            ? `Checking every ${Math.round((alecaStatus.pollEveryMs ?? 0) / 1000)}s · last synced ${
-                alecaStatus.lastSyncAt ? new Date(alecaStatus.lastSyncAt).toLocaleTimeString() : 'not yet'
-              }`
-            : alecaStatus?.waitingForAleca
-              ? 'Waiting for AlecaFrame to write its first snapshot — sync starts by itself once it does.'
-              : 'Interval checks are off; only file changes trigger a sync.'}
-        </p>
-      </Section>
-
       {/* Player */}
       <Section
         icon={<UserRound className="w-4 h-4 text-orokin" />}
@@ -373,9 +307,12 @@ export const SettingsView: React.FC = () => {
       <Section
         icon={<Bell className="w-4 h-4 text-plat" />}
         title="Keep running in the tray"
-        description="Closing the window hides it to the notification area so the folder watcher and price sync keep working."
+        description="Closing the window hides it to the notification area so vault sync and price sync keep working."
         aside={<Toggle on={minimizeToTray} onChange={setMinimizeToTray} label="Minimize to tray" />}
       />
+
+      {/* Updates */}
+      <UpdatePanel />
     </div>
   );
 };

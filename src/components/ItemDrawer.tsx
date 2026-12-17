@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, BellPlus, CheckCheck, Minus, Plus, RefreshCw, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, BellPlus, CheckCheck, MessageSquareText, Minus, Plus, RefreshCw, X } from 'lucide-react';
 import { useStore, insightKeyOf } from '../store/useStore';
 import { rankLabel } from '../../electron/ocr/mod_rank';
 import { ItemThumbnail, PlatinumIcon, DucatIcon } from './WarframeIcons';
@@ -73,7 +73,7 @@ export const ItemDrawer: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-14 z-[55] flex justify-end bg-black/40 backdrop-blur-[2px] animate-fade-in" onMouseDown={() => openItem(null)}>
+    <div style={{ right: 'var(--chat-w, 0px)' }} className="fixed left-0 bottom-0 top-14 z-[55] flex justify-end bg-black/40 backdrop-blur-[2px] animate-fade-in" onMouseDown={() => openItem(null)}>
       <aside
         role="dialog"
         aria-label={openItemName}
@@ -92,6 +92,14 @@ export const ItemDrawer: React.FC = () => {
             {item?.vaulted && <span className="chip">Vaulted</span>}
             {item?.masteryReq ? <span className="chip">MR {item.masteryReq}</span> : null}
             {item && !item.tradable && <span className="chip">Not tradeable</span>}
+          </div>
+          <div className="flex justify-center mt-3">
+            <button
+              onClick={() => useStore.getState().askAi(`${openItemName}: should I sell, keep or buy it? Use my vault, trades and current prices.`)}
+              className="text-[11.5px] text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/[0.08] hover:border-white/[0.16] transition-colors"
+            >
+              <MessageSquareText className="w-3.5 h-3.5 opacity-70" /> Ask AI about this
+            </button>
           </div>
         </div>
 

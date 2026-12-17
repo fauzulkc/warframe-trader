@@ -131,6 +131,12 @@ export interface PrimeSet {
   completeSetMarketPrice: number;
   isVaulted: boolean;
   isMastered: boolean;
+  /**
+   * Your own copy of the item: 'mastered' (rank 30 at some point), 'owned'
+   * (built, still levelling) or 'none' (never built — its parts are your only
+   * way to master it, so a complete set is kept rather than sold).
+   */
+  mastery?: 'mastered' | 'owned' | 'none';
   leftoverComponents: LeftoverComponent[];
   completeCount?: number;
   marketPrice?: number;

@@ -204,6 +204,11 @@ async function loadReportFromDisk() {
 
 export function installMockApi() {
   window.electronAPI = {
+    // Auto-update: the browser preview has no updater, so it reports as unsupported.
+    getUpdateStatus: () => delay({ stage: 'unsupported' as const }),
+    checkForUpdate: () => delay({ stage: 'unsupported' as const }),
+    installUpdate: () => delay(undefined as void),
+    onUpdateStatus: () => () => {},
     getInventory: () => delay(inventory),
     upsertItem: () => delay(true),
     deleteItem: () => delay(true),
@@ -333,6 +338,67 @@ export function installMockApi() {
       }),
     getAlecaReport: loadReportFromDisk,
     refreshAlecaReport: loadReportFromDisk,
-    onAlecaVaultUpdated: noop
+    onAlecaVaultUpdated: noop,
+    ...mockAiChat()
+  };
+}
+
+/* AI chat: a canned streaming reply so the view can be designed in the browser. */
+function mockAiChat() {
+  const threads: any[] = [];
+  const messages: any[] = [];
+  let listener: ((e: any) => void) | null = null;
+  let prefs: any = { provider: 'claude', models: { claude: '', cursor: '', agy: 'gemini-4-neon-medium' }, wslDistro: 'Ubuntu-26.04' };
+  const reply = [
+    'You have **312p** of sellable backlog. The quickest wins:',
+    '',
+    '| Item | Owned | Median | Do |',
+    '|---|---|---|---|',
+    '| Nyx Prime Neuroptics Blueprint | 2 | 25p | sell both |',
+    '| Wyrm Prime Carapace | 7 | 17p | sell 5, keep 2 for ducats |',
+    '',
+    'Prices are cached medians from today.',
+    '',
+    '```wt-action',
+    '{"type":"watch","name":"Nyx Prime Neuroptics Blueprint","side":"SELL","target":28}',
+    '{"type":"open","name":"Wyrm Prime Carapace"}',
+    '```'
+  ].join('\n');
+  return {
+    aiProviders: () => delay([
+      { id: 'claude', label: 'Claude Code', available: true, version: '2.1.317', models: [] },
+      { id: 'cursor', label: 'Cursor Agent', available: true, version: '2026.12', models: [] },
+      { id: 'agy', label: 'Antigravity', available: false, problem: 'agy not found in WSL (Ubuntu-26.04).', models: [] }
+    ] as any),
+    aiGetPrefs: () => delay(prefs),
+    aiSavePrefs: (patch: any) => delay((prefs = { ...prefs, ...patch, models: { ...prefs.models, ...(patch.models ?? {}) } })),
+    aiListThreads: () => delay(threads),
+    aiGetMessages: (id: string) => delay(messages.filter(m => m.threadId === id)),
+    aiDeleteThread: () => delay(true),
+    aiCancel: () => delay(true),
+    aiOpenWorkspace: () => delay(''),
+    onAiChatEvent: (cb: (e: any) => void) => {
+      listener = cb;
+      return () => (listener = null);
+    },
+    aiSend: async (input: any) => {
+      const now = new Date().toISOString();
+      let thread = threads.find(t => t.id === input.threadId);
+      if (!thread) threads.unshift((thread = { id: 't' + Date.now(), title: input.text.slice(0, 40), createdAt: now, updatedAt: now }));
+      const message: any = { id: 'm' + Date.now(), threadId: thread.id, role: 'user', content: input.text, createdAt: now };
+      messages.push(message);
+      setTimeout(async () => {
+        listener?.({ threadId: thread.id, kind: 'start', provider: input.provider });
+        listener?.({ threadId: thread.id, kind: 'activity', label: 'Reading vault_parts.jsonl' });
+        for (const chunk of reply.match(/[\s\S]{1,40}/g) ?? []) {
+          await new Promise(r => setTimeout(r, 40));
+          listener?.({ threadId: thread.id, kind: 'text', text: chunk });
+        }
+        const done = { id: 'a' + Date.now(), threadId: thread.id, role: 'assistant', content: reply, provider: input.provider, model: input.model, createdAt: new Date().toISOString(), durationMs: 2400 };
+        messages.push(done);
+        listener?.({ threadId: thread.id, kind: 'done', message: done, thread });
+      }, 200);
+      return { thread, message };
+    }
   };
 }

@@ -39,26 +39,25 @@ test('an absurd interval is clamped down rather than disabling the sweep', () =>
   assert.equal(interval(), 3_600_000);
 });
 
-test('zero turns the sweep off', () => {
+test('zero cannot turn the sweep off: it falls back to the one-minute default', () => {
+  // Sync is always on; an old saved "Off" (0) must not leave the vault stale.
   withFakeWatcher(() => {
-    alecaWatcher.setSyncInterval(60);
-    assert.equal(polling(), true, 'a positive interval should be sweeping');
+    alecaWatcher.setSyncInterval(15);
     alecaWatcher.setSyncInterval(0);
-    assert.equal(polling(), false);
-    assert.equal(interval(), undefined, 'no interval to report when off');
+    assert.equal(polling(), true, 'the sweep must keep running');
+    assert.equal(interval(), 60_000);
+    alecaWatcher.setSyncInterval(undefined);
+    assert.equal(polling(), true);
+    assert.equal(interval(), 60_000);
   });
 });
 
-test('turning the sweep off and back on re-arms it', () => {
-  // The regression: re-arming keyed off the old timer, so Off -> On left the
-  // sweep dead until the app restarted — exactly what changing this setting does.
+test('going back from the default to a custom interval re-arms the sweep', () => {
   withFakeWatcher(() => {
-    alecaWatcher.setSyncInterval(60);
     alecaWatcher.setSyncInterval(0);
-    assert.equal(polling(), false);
-    alecaWatcher.setSyncInterval(60);
-    assert.equal(polling(), true, 'the sweep must come back on');
-    assert.equal(interval(), 60_000);
+    alecaWatcher.setSyncInterval(30);
+    assert.equal(polling(), true);
+    assert.equal(interval(), 30_000);
   });
 });
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { RefreshCw, Search, ImagePlus, ArrowUpFromLine, ArrowDownToLine } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { RefreshCw, Search, ArrowUpFromLine, ArrowDownToLine, DatabaseZap } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { PlatinumIcon, DucatIcon } from './WarframeIcons';
 import { NAV } from './nav';
@@ -23,8 +23,28 @@ export const TopBar: React.FC<{ scrolled?: boolean }> = ({ scrolled = false }) =
     toggleSidecarDrawer,
     syncAllLivePrices,
     setPaletteOpen,
-    ingestClipboard
+    aleca,
+    alecaStatus,
+    isAlecaLoading,
+    fetchAleca,
+    refreshAleca
   } = useStore();
+
+  // Load the AlecaFrame vault and its watcher status once, so the sync button knows where it stands.
+  useEffect(() => {
+    if (!useStore.getState().aleca) void fetchAleca();
+  }, []);
+  const vaultSyncedAt = aleca?.vault.readAt ?? alecaStatus?.lastSyncAt;
+  const vaultOk = Boolean(alecaStatus?.watching);
+  const vaultTitle = [
+    'Sync vault: re-read your inventory from AlecaFrame now',
+    vaultSyncedAt ? `Last synced ${new Date(vaultSyncedAt).toLocaleTimeString()}` : 'Not synced yet',
+    vaultOk
+      ? `Syncs by itself whenever the game syncs, and checks every ${Math.round((alecaStatus?.pollEveryMs ?? 60_000) / 1000)}s`
+      : alecaStatus?.waitingForAleca
+        ? 'Waiting for AlecaFrame to write its first snapshot'
+        : alecaStatus?.problem ?? alecaStatus?.error ?? ''
+  ].filter(Boolean).join('\n');
 
   const platTotal =
     completeSets.reduce((sum, s) => sum + (s.completeSetMarketPrice || 0), 0) +
@@ -80,14 +100,13 @@ export const TopBar: React.FC<{ scrolled?: boolean }> = ({ scrolled = false }) =
           </button>
         </div>
 
-        <button
-          onClick={() => ingestClipboard()}
-          disabled={isIngesting}
-          className="btn-secondary !py-2"
-          title="Parse the image on the clipboard (Ctrl+V)"
-        >
-          <ImagePlus className="w-4 h-4" />
-          <span className="hidden lg:inline">Paste screenshot</span>
+
+        <button onClick={() => refreshAleca()} disabled={isAlecaLoading} className="btn-secondary !py-2 relative" title={vaultTitle}>
+          <DatabaseZap className={`w-4 h-4 ${isAlecaLoading ? 'animate-pulse' : ''}`} />
+          <span className="hidden lg:inline">Sync vault</span>
+          {alecaStatus && (
+            <span className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-[#0b0d12] ${vaultOk ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+          )}
         </button>
 
         <button

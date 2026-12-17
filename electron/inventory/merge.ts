@@ -68,8 +68,18 @@ export interface MergeOptions {
   sourceFile?: string;
 }
 
+/**
+ * Once AlecaFrame owns the inventory, screenshots never write to it: a read is
+ * still shown (and priced) but changes nothing. Set at startup by main.
+ */
+let screenshotsLocked = false;
+export function lockInventoryToAleca(locked: boolean): void {
+  screenshotsLocked = locked;
+}
+
 export function mergeScan(detected: InventoryItem[], options: MergeOptions): MergeSummary {
   const summary: MergeSummary = { added: [], updated: [], unchanged: [], olderSkipped: [] };
+  if (screenshotsLocked) return summary;
   const vault = getAllInventory();
   const byId = new Map(vault.map(i => [i.id, i]));
   const changes: SyncChange[] = [];

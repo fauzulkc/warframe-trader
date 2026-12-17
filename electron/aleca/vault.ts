@@ -2,7 +2,7 @@
 import { readSnapshot, type AlecaSnapshot } from './decrypt';
 import { reference, splitRelicPath, relicTier, setNameOf, type Reference } from './reference';
 import { alecaUsername } from './paths';
-import type { AlecaVault, VaultAmp, VaultFocus, VaultGear, VaultMod, VaultPart, VaultRelic } from '../../shared/aleca';
+import type { AlecaVault, VaultHoldings, VaultAmp, VaultFocus, VaultGear, VaultMod, VaultPart, VaultRelic } from '../../shared/aleca';
 import AMP_PARTS from '../data/amp-parts.json';
 
 /** Inventory buckets that hold gear which grants mastery, and what category to call them. */
@@ -318,6 +318,39 @@ function collectFocus(inv: Record<string, any>): VaultFocus {
   };
 }
 
+/**
+ * Holdings by game path, the shape the foundry planner reads.
+ * Counts are summed per path so stacked and split rows agree.
+ */
+function collectHoldings(inv: Record<string, any>): VaultHoldings {
+  const tally = (rows: any[] | undefined, into: Record<string, number>, countOf: (r: any) => number) => {
+    for (const row of rows ?? []) {
+      const type = row?.ItemType;
+      if (typeof type !== 'string') continue;
+      into[type] = (into[type] ?? 0) + countOf(row);
+    }
+  };
+  const blueprints: Record<string, number> = {};
+  const items: Record<string, number> = {};
+  const gear: Record<string, number> = {};
+  const xp: Record<string, number> = {};
+  tally(inv.Recipes, blueprints, r => Number(r.ItemCount) || 0);
+  tally(inv.MiscItems, items, r => Number(r.ItemCount) || 0);
+  for (const bucket of GEAR_BUCKETS) tally(inv[bucket.key], gear, () => 1);
+  for (const row of inv.XPInfo ?? []) {
+    if (typeof row?.ItemType === 'string') xp[row.ItemType] = Number(row.XP) || 0;
+  }
+  const foundry: VaultHoldings['foundry'] = [];
+  for (const row of inv.PendingRecipes ?? []) {
+    if (typeof row?.ItemType !== 'string') continue;
+    // Mongo-style {$date: {$numberLong: "..."}}; older dumps use a bare number.
+    const raw = row.CompletionDate?.$date?.$numberLong ?? row.CompletionDate?.$date ?? row.CompletionDate;
+    const ms = Number(raw);
+    foundry.push({ blueprint: row.ItemType, readyAt: new Date(Number.isFinite(ms) ? ms : 0).toISOString() });
+  }
+  return { blueprints, items, gear, xp, foundry };
+}
+
 export function buildVault(snapshot: AlecaSnapshot = readSnapshot()): AlecaVault {
   const ref = reference();
   const inv = snapshot.inventory;
@@ -365,6 +398,7 @@ export function buildVault(snapshot: AlecaSnapshot = readSnapshot()): AlecaVault
     amps: collectAmps(inv),
     focus: collectFocus(inv),
     standing,
-    unresolved: [...unresolved].sort()
+    unresolved: [...unresolved].sort(),
+    holdings: collectHoldings(inv)
   };
 }

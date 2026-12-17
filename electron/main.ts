@@ -6,6 +6,8 @@ import {
   initDatabase,
   getAllInventory,
   upsertInventoryItem,
+  replaceInventory,
+  migrateToAlecaInventory,
   deleteInventoryItem,
   clearInventory,
   getSettings,
@@ -21,8 +23,10 @@ import {
   getScanHistory,
   deleteScanHistory
 } from './db/database';
-import { revertSync } from './inventory/merge';
+import { revertSync, lockInventoryToAleca } from './inventory/merge';
+import { vaultToInventory } from './aleca/inventory_sync';
 import { trayManager, iconPath } from './tray';
+import { initAutoUpdates, checkForUpdates, installUpdate, getUpdateStatus } from './updater';
 import { relayScanToJoshim, relayTradeToJoshim, fetchSquadTrades, fetchDiscordInbox, ackDiscordInbox } from './discord/relay';
 import { eeLogTradeWatcher } from './trades/ee_log_watcher';
 import { getPriceInsight } from './market/insights';
@@ -46,6 +50,11 @@ import { gradeRiven, type RivenInput } from '@shared/riven';
 import { buildSolver } from './build/solver';
 import { detectScreenshotFolderCandidates, setKnownFolders } from './system/screenshot_folders';
 import { captureNow, registerCaptureHotkey, unregisterCaptureHotkey } from './system/capture';
+import { ChatService } from './ai/chat';
+import { detectProviders } from './ai/providers';
+import * as chatStore from './ai/store';
+import type { VaultSnapshot } from './ai/context';
+import type { AiChatPrefs, AiProviderId, ChatPageContext } from '@shared/ai_chat';
 import type { ParseResult } from './ocr/parser';
 import type { InventoryItem, SetupStatus, SystemStatus, SyncSource } from '@shared/types';
 
@@ -85,6 +94,12 @@ async function createWindow() {
   mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
     console.error('[WebContents Fail]', code, desc, url);
   });
+  // In dev, echo renderer errors to the terminal running `npm run dev`.
+  if (process.env.VITE_DEV_SERVER_URL) {
+    mainWindow.webContents.on('console-message', (_e, level, message, line, source) => {
+      if (level >= 3) console.error('[renderer]', message, `(${source}:${line})`);
+    });
+  }
 
   // The renderer only ever shows bundled pages; open external links in the OS browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -157,6 +172,11 @@ app.setAppUserModelId('com.warframetrader.companion');
 app.whenReady().then(async () => {
   setKnownFolders({ pictures: app.getPath('pictures'), videos: app.getPath('videos') });
   await initDatabase();
+  // AlecaFrame is the only inventory source: clean out screenshot-made data once
+  // (after a backup), and never let a screenshot write to the inventory again.
+  const migrated = migrateToAlecaInventory();
+  if (migrated) console.log(`[Aleca] Inventory now AlecaFrame-only. Backup: ${migrated.backup}. Removed: ${JSON.stringify(migrated.removed)}`);
+  lockInventoryToAleca(true);
 
   const selfTestIdx = process.argv.indexOf('--selftest-ocr');
   if (selfTestIdx > -1) {
@@ -183,13 +203,13 @@ app.whenReady().then(async () => {
   setupIpcHandlers();
   await createWindow();
 
-  screenshotWatcher.start();
+  // Screenshot folders are no longer watched: AlecaFrame is the inventory source.
   screenshotWatcher.onScreenshotParsed(announceScan);
 
   applyCaptureSettings();
 
-  pullDiscordScreenshots();
-  setInterval(pullDiscordScreenshots, 30_000);
+  initAutoUpdates(() => mainWindow);
+
 
   sidecarCron.start();
   sidecarCron.subscribe((status) => {
@@ -211,6 +231,16 @@ app.whenReady().then(async () => {
   // AlecaFrame rewrites its inventory snapshot every time the game syncs, so
   // watching that one file keeps the vault advisor current while you play.
   alecaWatcher.onUpdate((update) => {
+    // Every sync rebuilds the inventory from the vault, before the window hears about it.
+    try {
+      const n = replaceInventory(vaultToInventory(update.vault, {
+        find: name => catalog.findExact(name),
+        price: (slug, name, rank) => marketClient.getCachedLowestSell(slug, marketRank(name, rank)) || 0
+      }));
+      console.log(`[Aleca] Inventory rebuilt from AlecaFrame: ${n} rows.`);
+    } catch (err) {
+      console.error('[Aleca] Could not rebuild the inventory:', err);
+    }
     mainWindow?.webContents.send('aleca-vault-updated', update);
     // A poll-triggered sync is the same event as a watch one; only the way we
     // noticed differs, so it should notify just the same.
@@ -243,6 +273,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   (app as any).isQuitting = true;
+  chatService.cancelAll();
   sidecarCron.stop();
   screenshotWatcher.stop();
   eeLogTradeWatcher.stop();
@@ -415,7 +446,53 @@ function getSystemStatus(): SystemStatus {
   };
 }
 
+/** Fresh copy of everything the AI chat may read, taken just before each message. */
+async function gatherVaultSnapshot(): Promise<VaultSnapshot> {
+  const trades = getTrades();
+  let aleca: VaultSnapshot['aleca'] = null;
+  try {
+    const cur = alecaWatcher.current ?? (await alecaWatcher.refresh('manual'));
+    if (cur) aleca = { vault: cur.vault, report: cur.report };
+  } catch {
+    aleca = null;
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    masteryRankSetting: getSettings().playerMasteryRank,
+    inventory: getAllInventory(),
+    trades,
+    tradeStats: computeTradeStats(trades),
+    farmTargets: rankFarmTargets(trades, setOf),
+    watchers: listWatchers(),
+    watchReports: listReports(),
+    alerts: getAlerts(),
+    scanHistory: getScanHistory(),
+    aleca
+  };
+}
+
+const chatService = new ChatService({
+  workspaceDir: () => path.join(path.dirname(getDataDir()), 'ai-chat'),
+  gather: gatherVaultSnapshot,
+  emit: event => mainWindow?.webContents.send('ai-chat-event', event)
+});
+
 function setupIpcHandlers() {
+  // AI chat through the CLIs signed in on this PC
+  ipcMain.handle('ai-providers', (_, force?: boolean) => detectProviders(chatStore.getPrefs(), Boolean(force)));
+  ipcMain.handle('ai-get-prefs', () => chatStore.getPrefs());
+  ipcMain.handle('ai-save-prefs', (_, patch: Partial<AiChatPrefs>) => chatStore.savePrefs(patch));
+  ipcMain.handle('ai-list-threads', () => chatStore.listThreads());
+  ipcMain.handle('ai-get-messages', (_, threadId: string) => chatStore.listMessages(threadId));
+  ipcMain.handle('ai-delete-thread', (_, threadId: string) => {
+    chatService.cancel(threadId);
+    chatStore.deleteThread(threadId);
+    return true;
+  });
+  ipcMain.handle('ai-send', (_, input: { threadId?: string; text: string; provider?: AiProviderId; model?: string; page?: ChatPageContext | null }) => chatService.send(input));
+  ipcMain.handle('ai-cancel', (_, threadId: string) => chatService.cancel(threadId));
+  ipcMain.handle('ai-open-workspace', () => shell.openPath(path.join(path.dirname(getDataDir()), 'ai-chat')));
+
   // Inventory
   ipcMain.handle('get-inventory', () => getAllInventory());
 
@@ -433,6 +510,7 @@ function setupIpcHandlers() {
 
   // Trading & Sets
   ipcMain.handle('get-complete-sets', () => tradeAdvisor.getCompleteSetsToSell(getAllInventory()));
+  ipcMain.handle('get-mastery-held-sets', () => tradeAdvisor.getSetsKeptForMastery(getAllInventory()));
   ipcMain.handle('get-loose-sales', () => tradeAdvisor.getLooseHighValuePartsToSell(getAllInventory()));
   ipcMain.handle('get-baro-kiosk', () => tradeAdvisor.getBaroKioskChecklist(getAllInventory()));
   ipcMain.handle('get-special-weapons', () => tradeAdvisor.getSpecialTradeableWeapons(getAllInventory()));
@@ -628,6 +706,11 @@ function setupIpcHandlers() {
 
   // Explore & search (bundled catalog + local price cache)
   ipcMain.handle('get-browse-index', () => catalog.getBrowseIndex());
+
+  // Auto-update (GitHub Releases feed; see build.publish in package.json)
+  ipcMain.handle('get-update-status', () => getUpdateStatus());
+  ipcMain.handle('check-for-update', () => checkForUpdates());
+  ipcMain.handle('install-update', () => installUpdate());
   ipcMain.handle('get-item-details', (_, name: string) =>
     catalog.getItemDetails(name, getAllInventory(), slug => marketClient.getCachedLowestSell(slug))
   );

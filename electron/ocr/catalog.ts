@@ -313,6 +313,10 @@ class WarframeCatalog {
           platPrice: c.isGoldRare ? 30 : 8
         }));
 
+      // Your own copy of the item (built gear rows from AlecaFrame are untradeable and named after the set).
+      const gear = ownedItems.filter(i => i.isTradeable === false && i.name.toLowerCase() === setName.toLowerCase());
+      const mastery: 'mastered' | 'owned' | 'none' = gear.some(g => g.isMastered) ? 'mastered' : gear.length ? 'owned' : 'none';
+
       // Find if player has any parts of this set
       const anyPartsOwned = components.some(c => c.owned > 0);
       if (anyPartsOwned) {
@@ -324,7 +328,8 @@ class WarframeCatalog {
           isComplete,
           completeSetMarketPrice: this.estimateSetMarketPrice(setName, catalogItem.vaulted),
           isVaulted: Boolean(catalogItem.vaulted),
-          isMastered: false,
+          isMastered: mastery === 'mastered',
+          mastery,
           leftoverComponents
         });
       }

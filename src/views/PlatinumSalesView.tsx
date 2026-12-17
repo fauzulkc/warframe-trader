@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/useStore';
+import { HeldForMastery } from './DashboardView';
 import {
   Coins,
   Copy,
@@ -52,6 +53,7 @@ export const PlatinumSalesView: React.FC = () => {
 
   return (
     <div className="space-y-6 stagger">
+      <HeldForMastery />
       {/* Modern Summary Header */}
       <div className="p-6 rounded-2xl panel flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>

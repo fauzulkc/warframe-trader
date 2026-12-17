@@ -19,12 +19,20 @@ function ducatsFor(item: InventoryItem): number {
 }
 
 /**
+ * Complete sets that are safe to sell: you have mastered the item, or you own
+ * a built copy to level. A set you have never built is your way to master it.
+ */
+function sellableSets(inventory: InventoryItem[]): PrimeSet[] {
+  return catalog.evaluatePrimeSets(inventory).filter(s => s.isComplete && s.mastery !== 'none');
+}
+
+/**
  * Copies already earmarked for complete sets, keyed by lower-case inventory
  * name, so the same part is not also offered as a loose sale or Baro fodder.
  */
 function reservedForCompleteSets(inventory: InventoryItem[]): Map<string, number> {
   const reserved = new Map<string, number>();
-  for (const set of catalog.evaluatePrimeSets(inventory).filter(s => s.isComplete)) {
+  for (const set of sellableSets(inventory)) {
     for (const comp of set.components) {
       let needed = comp.quantityNeeded;
       for (const variant of [`${comp.name} blueprint`, comp.name].map(n => n.toLowerCase())) {
@@ -46,8 +54,12 @@ export class TradeAdvisor {
    * Complete 4-piece Assembled Prime Sets ready to sell on Warframe.Market
    */
   public getCompleteSetsToSell(inventory: InventoryItem[]): PrimeSet[] {
-    const allSets = catalog.evaluatePrimeSets(inventory);
-    return allSets.filter(s => s.isComplete);
+    return sellableSets(inventory);
+  }
+
+  /** Complete sets held back because you have never built (or mastered) the item. */
+  public getSetsKeptForMastery(inventory: InventoryItem[]): PrimeSet[] {
+    return catalog.evaluatePrimeSets(inventory).filter(s => s.isComplete && s.mastery === 'none');
   }
 
   /**

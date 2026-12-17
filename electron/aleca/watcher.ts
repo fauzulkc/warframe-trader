@@ -234,15 +234,16 @@ class AlecaVaultWatcher {
   }
 
   /**
-   * Set how often the interval sweep runs, in seconds. 0 (or anything falsy)
-   * turns the sweep off and leaves only the file watcher — fine while you are
-   * watching the app, but a missed file event then goes unnoticed.
+   * Set how often the interval sweep runs, in seconds. The sweep cannot be
+   * turned off: 0 (or anything falsy) falls back to the default, because a
+   * missed file event would otherwise leave the vault silently stale.
    *
    * Safe to call before start() or while running; a running sweep is re-armed
    * on the new interval rather than waiting out the old one.
    */
   setSyncInterval(seconds: number | null | undefined): void {
-    const next = seconds ? Math.min(Math.max(seconds * 1000, MIN_POLL_MS), MAX_POLL_MS) : null;
+    // Always on: 0 or a missing value means the default, never "off".
+    const next = seconds ? Math.min(Math.max(seconds * 1000, MIN_POLL_MS), MAX_POLL_MS) : DEFAULT_POLL_MS;
     if (next === this.pollMs) return;
     this.pollMs = next;
     if (this.pollTimer) {

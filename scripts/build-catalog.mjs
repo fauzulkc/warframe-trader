@@ -1,6 +1,8 @@
 // Generates electron/data/catalog.json: a slim, offline copy of @wfcd/items
 // holding only the fields the OCR matcher, set evaluator and bot read.
-// Run with `npm run catalog` after bumping @wfcd/items.
+// Run with `npm run catalog` after bumping @wfcd/items, then `npm run
+// market-slugs`: new items have no warframe.market slug until that runs, and
+// tests/market_slugs.test.ts fails on the gap. `npm run build` does not do it.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -81,6 +83,28 @@ for (const item of out) {
 }
 out.length = 0;
 out.push(...byName.values());
+
+// Fail loudly rather than shipping a thin catalogue.
+//
+// catalog.json is the file the most code reads — the OCR matcher, Explore, the
+// browse index and the price lookups all resolve names through it. An empty or
+// gutted one is still valid JSON, so tsc passes, electron-builder packages it
+// and check:release is happy; the app then installs cleanly and silently finds
+// nothing, which is far worse than a failed build.
+//
+// Checking here, before the write, keeps the last good catalogue in place when
+// a build trips instead of replacing it with the thin one.
+//
+// ~4708 items today. The floor leaves room for DE retiring a batch of items
+// without nagging, but not for the dedupe or a category rename eating the file.
+const FLOOR = 4000;
+if (out.length < FLOOR) {
+  throw new Error(
+    `[catalog] Only ${out.length} items built, expected at least ${FLOOR}. ` +
+      `@wfcd/items has probably renamed a category, or the name dedupe above is ` +
+      `collapsing too much; electron/data/catalog.json left unchanged.`
+  );
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.join(here, '..', 'electron', 'data', 'catalog.json');

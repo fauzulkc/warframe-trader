@@ -306,6 +306,53 @@ export function deleteInventoryItem(id: string): void {
   persistDatabase();
 }
 
+/**
+ * Replace the whole inventory with these rows in one go (AlecaFrame is the
+ * only source, so each sync is the complete picture). Returns the row count.
+ */
+export function replaceInventory(items: InventoryItem[]): number {
+  const db = getDatabase();
+  db.run('BEGIN');
+  try {
+    db.run('DELETE FROM inventory');
+    for (const item of items) upsertInventoryItem(item);
+    db.run('COMMIT');
+  } catch (err) {
+    db.run('ROLLBACK');
+    throw err;
+  }
+  persistDatabase();
+  return items.length;
+}
+
+/**
+ * One-time switch from screenshot-read inventory to AlecaFrame only: back the
+ * database up next to itself, then drop everything the screenshot reader made
+ * (inventory, its sync history, scan history, processed-screenshot list,
+ * mastery reservations). Trades, price watches, chats and settings stay.
+ * Returns the backup path, or null when the switch was already done.
+ */
+export function migrateToAlecaInventory(): { backup: string; removed: Record<string, number> } | null {
+  const db = getDatabase();
+  const flag = db.exec("SELECT value FROM settings WHERE key = 'inventorySource'");
+  if (flag.length && String(flag[0].values[0][0]) === 'aleca') return null;
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = path.join(path.dirname(dbPath), `vault.backup-before-aleca-only-${stamp}.sqlite`);
+  // Back up exactly what is in memory now, before a single row goes.
+  fs.writeFileSync(backup, Buffer.from(db.export()));
+
+  const removed: Record<string, number> = {};
+  for (const table of ['inventory', 'sync_ledger', 'scan_history', 'processed_screens', 'mastery_vault']) {
+    const res = db.exec(`SELECT count(*) FROM ${table}`);
+    removed[table] = res.length ? Number(res[0].values[0][0]) : 0;
+    db.run(`DELETE FROM ${table}`);
+  }
+  db.run("INSERT INTO settings (key, value) VALUES ('inventorySource', 'aleca') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  flushDatabase();
+  return { backup, removed };
+}
+
 /** Wipe every inventory item plus the sync history (its reverts would no longer make sense). */
 export function clearInventory(): number {
   const db = getDatabase();

@@ -7,18 +7,21 @@ import { SidecarWidget } from './components/SidecarWidget';
 import { SetupGuide } from './components/SetupGuide';
 import { CommandPalette } from './components/CommandPalette';
 import { Toaster } from './components/Toaster';
+import { ViewBoundary } from './components/ViewBoundary';
 import { NAV } from './components/nav';
 import { DashboardView } from './views/DashboardView';
 import { InventoryView } from './views/InventoryView';
 import { PlatinumSalesView } from './views/PlatinumSalesView';
 import { BaroKioskView } from './views/BaroKioskView';
 import { MasteryVaultView } from './views/MasteryVaultView';
+import { PlannerView } from './views/PlannerView';
 import { RivenWorkshopView } from './views/RivenWorkshopView';
 import { ArsenalBuildView } from './views/ArsenalBuildView';
 import { SettingsView } from './views/SettingsView';
 import { ExploreView } from './views/ExploreView';
 import { TradesView } from './views/TradesView';
 import { AdvisorView } from './views/AdvisorView';
+import { ChatPanel } from './views/ChatView';
 import { ItemDrawer } from './components/ItemDrawer';
 import { SyncHistory } from './components/SyncHistory';
 import { ScanHistory } from './components/ScanHistory';
@@ -33,8 +36,11 @@ const VIEWS: Record<TabId, React.FC> = {
   'platinum-sales': PlatinumSalesView,
   'baro-kiosk': BaroKioskView,
   'mastery-vault': MasteryVaultView,
+  planner: PlannerView,
   'riven-workshop': RivenWorkshopView,
   'arsenal-build': ArsenalBuildView,
+  // The chat is a panel beside the page (ChatPanel), never a page of its own.
+  chat: () => null,
   settings: SettingsView
 };
 
@@ -45,13 +51,13 @@ export const App: React.FC = () => {
   const {
     activeTab,
     setActiveTab,
+    chatPanel,
     fetchAllData,
     fetchSystemStatus,
     setCronStatus,
     setPaletteOpen,
     isPaletteOpen,
-    ingestClipboard,
-    ingestFiles
+
   } = useStore();
   const [isDragging, setIsDragging] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -105,6 +111,8 @@ export const App: React.FC = () => {
     // refreshes itself while you play rather than waiting to be asked.
     const unsubAleca = api.onAlecaVaultUpdated?.(update => {
       useStore.getState().setAleca(update);
+      // The inventory was just rebuilt from this snapshot: reload every page's data.
+      fetchAllData();
       const gains = update.changes.filter(c => c.kind !== 'currency' && c.delta > 0);
       if (update.trigger === 'watch' && gains.length) {
         useStore.getState().pushToast({
@@ -138,7 +146,7 @@ export const App: React.FC = () => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [activeTab]);
 
-  // Global shortcuts: Ctrl+K palette, Ctrl+Shift+S/B sell/buy, Ctrl+E explore, / search, Ctrl+1..9 pages
+  // Global shortcuts: Ctrl+K palette, Ctrl+Shift+S/B sell/buy, Ctrl+E explore, / search, Ctrl+1..9 / H / J / P pages
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -163,11 +171,12 @@ export const App: React.FC = () => {
         setPaletteOpen(true);
         return;
       }
-      if (mod && !e.shiftKey && /^[0-9,h]$/i.test(e.key)) {
+      if (mod && !e.shiftKey && /^[0-9,hjp]$/i.test(e.key)) {
         const entry = NAV.find(n => n.shortcut.toLowerCase() === e.key.toLowerCase());
         if (entry) {
           e.preventDefault();
-          setActiveTab(entry.id);
+          if (entry.id === 'chat') useStore.getState().toggleChat();
+          else setActiveTab(entry.id);
         }
       }
     };
@@ -188,8 +197,7 @@ export const App: React.FC = () => {
         window.dispatchEvent(new CustomEvent('riven:input', { detail: { file, text: file ? undefined : e.clipboardData?.getData('text') } }));
         return;
       }
-      if (file) ingestFiles([file], 'paste');
-      else ingestClipboard();
+      // Screenshots no longer import inventory: AlecaFrame is the only source.
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
@@ -215,7 +223,7 @@ export const App: React.FC = () => {
       window.dispatchEvent(new CustomEvent('riven:input', { detail: { file: images[0] } }));
       return;
     }
-    if (images.length) ingestFiles(images);
+    // Elsewhere a dropped screenshot does nothing: AlecaFrame is the only inventory source.
   };
 
   const View = VIEWS[activeTab];
@@ -233,11 +241,20 @@ export const App: React.FC = () => {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar scrolled={scrolled} />
-        <main ref={mainRef} onScroll={e => setScrolled((e.target as HTMLElement).scrollTop > 4)} className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 flex">
+        <main
+          ref={mainRef}
+          onScroll={e => setScrolled((e.target as HTMLElement).scrollTop > 4)}
+          className={`flex-1 min-w-0 overflow-y-auto ${chatPanel === 'full' ? 'hidden' : ''}`}
+        >
           <div key={activeTab} className="max-w-[1320px] mx-auto px-6 lg:px-8 pt-6 pb-20 animate-fade-up">
-            <View />
+            <ViewBoundary>
+              <View />
+            </ViewBoundary>
           </div>
         </main>
+        <ChatPanel />
+        </div>
       </div>
 
       <SidecarWidget />
@@ -246,7 +263,7 @@ export const App: React.FC = () => {
       <SetupGuide />
       <Toaster />
 
-      {isDragging && !isPaletteOpen && (
+      {isDragging && !isPaletteOpen && activeTab === 'riven-workshop' && (
         <div className="fixed inset-0 z-[80] pointer-events-none flex items-center justify-center bg-[#06070a]/70 backdrop-blur-sm animate-fade-in">
           <div className="flex flex-col items-center gap-3 px-12 py-10 rounded-3xl border-2 border-dashed border-orokin/50 bg-orokin/[0.05]">
             <ImagePlus className="w-10 h-10 text-orokin" />
